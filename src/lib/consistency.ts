@@ -17,6 +17,7 @@ import {
   parseTechDecisions,
   detectDecisions,
   valueAgreesWithLock,
+  ENGINE_TO_CANONICAL,
   type TechDecisionKey,
   type TechDecisions,
 } from "@/lib/decisions";
@@ -35,21 +36,9 @@ export type ConsistencyReport = {
   ok: boolean;
 };
 
-const ENGINE_PATTERNS: { re: RegExp; canonical: string }[] = [
-  { re: /postgres(ql)?\b/i, canonical: "PostgreSQL" },
-  { re: /firestore\b/i, canonical: "Firestore" },
-  { re: /dynamodb|dynamo\s?db\b/i, canonical: "DynamoDB" },
-  { re: /mongodb|mongo\b/i, canonical: "MongoDB" },
-  { re: /sqlite\b/i, canonical: "SQLite" },
-  { re: /mysql\b/i, canonical: "MySQL" },
-  // Supabase IS hosted PostgreSQL, not a second database — alias it so
-  // "Supabase (PostgreSQL)" never counts as its own engine.
-  { re: /supabase\b/i, canonical: "PostgreSQL" },
-];
-
 function enginesIn(content: string): Set<string> {
   const found = new Set<string>();
-  for (const p of ENGINE_PATTERNS) {
+  for (const p of ENGINE_TO_CANONICAL) {
     if (p.re.test(content)) found.add(p.canonical);
   }
   return found;
@@ -106,7 +95,7 @@ function resourcesIn(content: string): Set<string> {
 
 function canonicalEngine(value: string): string | null {
   const lower = value.toLowerCase();
-  for (const p of ENGINE_PATTERNS) {
+  for (const p of ENGINE_TO_CANONICAL) {
     if (p.re.test(lower)) return p.canonical;
   }
   return null;

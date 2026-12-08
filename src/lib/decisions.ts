@@ -84,6 +84,17 @@ export const TECH_DECISION_DEFS: {
 
 const KNOWN_KEYS = new Set<string>(TECH_DECISION_DEFS.map((d) => d.key));
 
+/** Engine → canonical name, including Supabase→PostgreSQL alias. */
+export const ENGINE_TO_CANONICAL: { re: RegExp; canonical: string }[] = [
+  { re: /postgres(ql)?\b/i, canonical: "PostgreSQL" },
+  { re: /firestore\b/i, canonical: "Firestore" },
+  { re: /dynamodb|dynamo\s?db\b/i, canonical: "DynamoDB" },
+  { re: /mongodb|mongo\b/i, canonical: "MongoDB" },
+  { re: /sqlite\b/i, canonical: "SQLite" },
+  { re: /mysql\b/i, canonical: "MySQL" },
+  { re: /supabase\b/i, canonical: "PostgreSQL" },
+];
+
 /** Parse the stored JSON string into validated decisions. Never throws. */
 export function parseTechDecisions(raw: string | null | undefined): TechDecisions {
   if (!raw) return {};

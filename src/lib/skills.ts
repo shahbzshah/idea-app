@@ -17,8 +17,6 @@ import bundled from "./agent-skills-data.json";
  * replace agent-skills-data.json, keeping its shape.
  */
 
-export const AGENT_SKILLS_REPO = "addyosmani/agent-skills";
-
 const BUNDLED_FILES = (
   bundled as unknown as { files: Record<string, string> }
 ).files;

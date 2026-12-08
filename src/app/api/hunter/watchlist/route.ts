@@ -11,10 +11,7 @@ import { COMPOSITE_WEIGHTS } from "@/lib/hunter/composite";
 import { loadWatchlistKeywords } from "@/lib/hunter/watchlist-keywords";
 import { requireUser } from "@/lib/auth";
 import { sweepStaleJobs } from "@/lib/scan-jobs";
-import { getSetting, setSetting, normalizePublicKeyPem } from "@/lib/settings";
-import {
-  timingSafeEqual,
-} from "crypto";
+import { getSetting, setSetting } from "@/lib/settings";
 import { verifyCronAuth } from "@/lib/cron-auth";
 
 export const runtime = "nodejs";
