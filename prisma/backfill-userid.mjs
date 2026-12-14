@@ -5,8 +5,8 @@
  * Per-user isolation backfill (Phase 1 of the professional-audit fix).
  *
  * Assigns every existing row with a NULL userId to the oldest user
- * (by createdAt). Runs on every build; it is idempotent — rows that
- * already have a userId are never touched, so repeated runs are no-ops.
+ * (by createdAt). Manual one-off (`npm run backfill:userid`), no longer part
+ * of the build; idempotent — rows with a userId are untouched.
  *
  * Tables covered: Project, ScanJob, RefineMessage, AiUsage.
  *

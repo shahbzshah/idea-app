@@ -2,140 +2,97 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 /**
- * Edge middleware: (a) page auth — redirect unauthenticated visitors of the
- * pipeline + hunter pages to /login, and (b) per-IP rate limiting on auth
- * and expensive AI/scan API routes.
+ * Edge middleware: page auth and nonce-based CSP for the app shell.
  *
- * Auth check is cookie presence only (cookie name from src/lib/auth.ts —
- * `tt_session`). Full JWT verification happens inside the API routes;
- * middleware is the coarse gate so deep links and history entries don't
- * leak a signed-out shell to strangers.
- *
- * NOTE: the rate limiter is an in-memory Map per serverless instance — it
- * is NOT shared across instances, so a determined attacker rotating IPs or
- * hitting multiple instances can exceed these limits. Acceptable for now;
- * move to a shared store (e.g. Upstash/Redis) if abuse is observed.
+ * - Page auth is cookie presence only (cookie name from src/lib/auth.ts —
+ *   `tt_session`). Full JWT verification happens inside routes; middleware is
+ *   the coarse gate so deep links don't flash a signed-out shell.
+ * - CSP: the app shell gets a per-request nonce for scripts (no
+ *   'unsafe-inline', no Tailwind CDN). Stitch preview HTML is served from
+ *   /api/preview/[id], which sets its own relaxed CSP because it renders
+ *   third-party Tailwind exports; that path is skipped here.
+ * - API rate limiting moved to src/lib/rate-limit.ts (Postgres-backed): the
+ *   edge runtime cannot use Prisma, and the old in-memory Map reset on cold
+ *   starts and wasn't shared across serverless instances.
  */
 
 export const config = {
   matcher: [
-    "/",
-    "/refine/:path*",
-    "/stitch/:path*",
-    "/docs/:path*",
-    "/export/:path*",
-    "/history/:path*",
-    "/settings/:path*",
-    "/hunter/:path*",
-    "/api/:path*",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.json|fonts/).*)",
   ],
 };
 
 const COOKIE_NAME = "tt_session";
 
-const WINDOW_MS = 60_000; // 1 minute
-const AUTH_LIMIT = 5; // /api/auth/* — brute-force protection
-const AI_LIMIT = 30; // AI + scan routes — cost protection
-const SIGNUP_WINDOW_MS = 15 * 60_000; // account creation — anti-abuse
-const SIGNUP_LIMIT = 5;
-
-// Prefixes for expensive AI/scan endpoints.
-const AI_RATE_LIMITED = [
-  "/api/docs/generate",
-  "/api/ideas",
-  "/api/refine",
-  "/api/hunter/scans",
-  "/api/hunter/ideas/analyze",
-  "/api/stitch-review",
+const PROTECTED_PAGE_PREFIXES = [
+  "/refine",
+  "/stitch",
+  "/docs",
+  "/export",
+  "/history",
+  "/settings",
+  "/hunter",
 ];
 
-type Bucket = { count: number; resetAt: number };
-const buckets = new Map<string, Bucket>();
-
-function hitRateLimit(key: string, max: number, windowMs = WINDOW_MS): boolean {
-  const now = Date.now();
-  // Lazy pruning so the map can't grow without bound on long-lived servers.
-  if (buckets.size > 10000) {
-    for (const [k, b] of buckets) {
-      if (now >= b.resetAt) buckets.delete(k);
-    }
-  }
-  const existing = buckets.get(key);
-  if (!existing || now >= existing.resetAt) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return false;
-  }
-  existing.count += 1;
-  return existing.count > max;
-}
-
-function clientIp(req: NextRequest): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return "unknown";
-}
-
-function rateLimitResponse(retryAfter = 60): NextResponse {
-  return NextResponse.json(
-    { error: "Too many requests — please wait and try again." },
-    { status: 429, headers: { "Retry-After": String(retryAfter) } }
+function isProtectedPage(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    PROTECTED_PAGE_PREFIXES.some(
+      (p) => pathname === p || pathname.startsWith(p + "/")
+    )
   );
 }
 
-function isRateLimitedRoute(
-  pathname: string
-): { key: string; max: number; windowMs?: number; retryAfter?: number } | null {
-  // Account creation has its own longer window, so a bot can't mint accounts
-  // at the same rate it can retry a login.
-  if (pathname === "/api/auth/register") {
-    return {
-      key: "signup",
-      max: SIGNUP_LIMIT,
-      windowMs: SIGNUP_WINDOW_MS,
-      retryAfter: SIGNUP_WINDOW_MS / 1000,
-    };
-  }
-  // Strict bucket only for credential-bearing routes. /api/auth/me is called
-  // on every page load — rate-limiting it logs real users out (audit #5).
-  if (
-    pathname === "/api/auth/login" ||
-    pathname === "/api/auth/forgot-password" ||
-    pathname === "/api/auth/reset-password" ||
-    pathname === "/api/auth/verify-email" ||
-    pathname === "/api/auth/verify-email/send"
-  ) {
-    return { key: "auth", max: AUTH_LIMIT };
-  }
-  const ai = AI_RATE_LIMITED.some(
-    (p) => pathname === p || pathname.startsWith(p + "/")
-  );
-  if (ai) return { key: "ai", max: AI_LIMIT };
-  return null;
+function buildCsp(nonce: string): string {
+  const dev = process.env.NODE_ENV !== "production";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    // Inline style attributes (React style props, progress bars) still need
+    // 'unsafe-inline'; scripts are the part tightened to nonces.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+    "frame-src 'self'",
+    "media-src 'self' data: blob: https:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
 }
 
 export default function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // (b) Rate limiting applies to matched API routes.
-  if (pathname.startsWith("/api/")) {
-    const rule = isRateLimitedRoute(pathname);
-    if (rule) {
-      const key = `${rule.key}:${clientIp(req)}`;
-      if (hitRateLimit(key, rule.max, rule.windowMs)) return rateLimitResponse(rule.retryAfter);
-    }
+  // Preview HTML route sets its own relaxed CSP and must be frameable by the
+  // app (no X-Frame-Options DENY here).
+  if (pathname.startsWith("/api/preview/")) {
     return NextResponse.next();
   }
 
-  // (a) Page auth: the matcher already limits middleware to the pipeline +
-  // hunter pages. /login, /register, /_next/*, /fonts/* and /favicon.ico are
-  // excluded by the matcher above, so anything reaching here needs a session.
-  //
-  // NOTE: with src/app present, Next.js only loads src/middleware.ts, so this
-  // file lives in src/ — the root copy is ignored and must not be re-added.
-  // This was dead at the repo root until the stale vercel.json services/
-  // rewrite config (removed) was blocking the Vercel build.
-  if (!req.cookies.get(COOKIE_NAME)?.value) {
+  // API routes carry JSON, not the app shell; rate limiting is handled in the
+  // route layer (lib/rate-limit) where Prisma is available.
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
+  // Page auth: protected pages need a session cookie.
+  if (isProtectedPage(pathname) && !req.cookies.get(COOKIE_NAME)?.value) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
-  return NextResponse.next();
+
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = buildCsp(nonce);
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
+  // Next.js reads the nonce from the CSP on the request and adds it to its
+  // own framework scripts; layout.tsx reads x-nonce for our inline scripts.
+  requestHeaders.set("Content-Security-Policy", csp);
+
+  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  res.headers.set("Content-Security-Policy", csp);
+  res.headers.set("X-Frame-Options", "DENY");
+  return res;
 }

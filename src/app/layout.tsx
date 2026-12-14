@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Instrument_Sans, Spline_Sans_Mono } from "next/font/google";
 import HeaderSwitch from "@/components/HeaderSwitch";
 import Footer from "@/components/Footer";
@@ -54,6 +55,10 @@ export const metadata: Metadata = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // Per-request CSP nonce set in middleware (see src/middleware.ts). Next.js
+  // adds it to framework scripts automatically; our inline scripts need it
+  // explicitly so script-src can drop 'unsafe-inline'.
+  const nonce = headers().get("x-nonce") ?? undefined;
   return (
     <html
       lang="en"
@@ -68,8 +73,8 @@ export default function RootLayout({
           type="font/woff2"
           crossOrigin="anonymous"
         />
-        <script dangerouslySetInnerHTML={{ __html: noFlashScript }} />
-        <script dangerouslySetInnerHTML={{ __html: extNoiseScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: noFlashScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: extNoiseScript }} />
       </head>
       <body className="flex min-h-dvh flex-col">
         <a

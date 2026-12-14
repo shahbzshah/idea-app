@@ -8,6 +8,10 @@ import {
 } from "@/lib/auth";
 
 export async function POST(req: Request) {
+  const { enforceRateLimit } = await import("@/lib/rate-limit");
+  const limited = await enforceRateLimit(req);
+  if (limited) return limited;
+
   const { email, password } = await req.json().catch(() => ({}));
   if (!email || typeof email !== "string" || !password || typeof password !== "string") {
     return NextResponse.json(

@@ -10,6 +10,7 @@ import { usePageTitle } from "@/lib/usePageTitle";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import type { Palette } from "@/lib/palettes";
 import { parseTechDecisions } from "@/lib/decisions";
+import { inlineCss } from "@/lib/preview-html";
 import {
   PLATFORM_DECISIONS,
   PLATFORM_LABELS,
@@ -1056,41 +1057,6 @@ export default function StitchPromptPage() {
     return cssByName;
   }
 
-  /**
-   * Inline external CSS: replace <link rel="stylesheet" href="x.css">
-   * with <style>…</style> using the uploaded CSS contents.
-   */
-  function inlineCss(html: string, cssByName: Record<string, string>): string {
-    let out = html.replace(
-      /<link[^>]+rel=["']stylesheet["'][^>]*>/gi,
-      (tag) => {
-        const m = tag.match(/href=["']([^"']+)["']/i);
-        if (!m) return tag;
-        // Absolute URLs (Google Fonts, icon fonts) are not in the upload
-        // set — keep them so the design's fonts and icons still load.
-        if (/^https?:\/\//i.test(m[1])) return tag;
-        const href = m[1].split("/").pop() || m[1];
-        const css = cssByName[href.toLowerCase()] || cssByName[m[1].toLowerCase()];
-        return css ? `<style>${css}</style>` : tag;
-      }
-    );
-    // If the HTML uses Tailwind utility classes but has no Tailwind script,
-    // inject the Play CDN so the design actually renders styled.
-    const usesTailwindClasses = /\b(flex|grid|rounded|bg-|text-|p-\d|m-\d|gap-|items-|justify-)\b/.test(out);
-    const hasTailwind = /cdn\.tailwindcss\.com|tailwind/i.test(out);
-    if (usesTailwindClasses && !hasTailwind) {
-      out = out.replace(
-        /<\/head>/i,
-        `<script src="https://cdn.tailwindcss.com"></script></head>`
-      );
-      // If there was no <head>, prepend it.
-      if (out === html.replace(/<link[^>]+rel=["']stylesheet["'][^>]*>/gi, "")) {
-        out = `<script src="https://cdn.tailwindcss.com"></script>` + out;
-      }
-    }
-    return out;
-  }
-
   function closePreview() {
     setPreviewOpen(false);
   }
@@ -1660,7 +1626,7 @@ export default function StitchPromptPage() {
                               aria-hidden
                               tabIndex={-1}
                               loading="lazy"
-                              srcDoc={quietPreviewConsole(previewContents[u.id] ?? "")}
+                              src={`/api/preview/${u.id}`}
                               sandbox="allow-scripts"
                               className="pointer-events-none absolute left-0 top-0 h-[400px] w-[400px] origin-top-left border-0"
                               style={{ transform: "scale(0.1)" }}
@@ -2256,22 +2222,6 @@ export default function StitchPromptPage() {
  * browser frame, swipe/arrow/keyboard navigation, thumbnail strip.
  * HTML renders in a sandboxed iframe — export scripts can't touch the app.
  */
-/**
- * Preview-only console shim.
- *
- * Stitch exports load the Tailwind Play CDN, which logs
- * "cdn.tailwindcss.com should not be used in production" on every render — and
- * the Design page mounts one preview iframe per screen, so the console fills
- * with copies of it. The previewed HTML is third-party, not our build; hide
- * that one line inside the sandbox and leave every other message alone.
- */
-function quietPreviewConsole(html: string): string {
-  const shim =
-    "<script>(function(){var w=console.warn;console.warn=function(){try{if(String(arguments[0]).indexOf('cdn.tailwindcss.com')>=0)return}catch(e){}return w.apply(console,arguments)}})();</script>";
-  if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, (m) => m + shim);
-  return shim + html;
-}
-
 function PreviewViewer({
   uploads,
   contents,
@@ -2418,7 +2368,7 @@ function PreviewViewer({
               </div>
               <iframe
                 title={current.filename}
-                srcDoc={quietPreviewConsole(html)}
+                src={`/api/preview/${current.id}`}
                 sandbox="allow-scripts"
                 className="min-h-0 w-full flex-1 bg-white"
               />
@@ -2437,7 +2387,7 @@ function PreviewViewer({
               </div>
               <iframe
                 title={current.filename}
-                srcDoc={quietPreviewConsole(html)}
+                src={`/api/preview/${current.id}`}
                 sandbox="allow-scripts"
                 className="min-h-0 w-full flex-1 bg-white"
               />

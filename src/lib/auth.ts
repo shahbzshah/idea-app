@@ -230,6 +230,11 @@ export async function requireUser(
 ): Promise<
   { user: SessionUser; viaBypass?: boolean } | { response: NextResponse }
 > {
+  // Durable rate limiting for matched expensive/auth routes (see lib/rate-limit).
+  const { enforceRateLimit } = await import("./rate-limit");
+  const limited = await enforceRateLimit(req);
+  if (limited) return { response: limited };
+
   const user = await getSessionUser(req);
   if (user) return { user };
   // Sensitive routes pass allowBypass: false — they always need a real

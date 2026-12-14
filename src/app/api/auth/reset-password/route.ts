@@ -10,6 +10,10 @@ export const dynamic = "force-dynamic";
  * Body: { token: string, newPassword: string }
  */
 export async function POST(req: Request) {
+  const { enforceRateLimit } = await import("@/lib/rate-limit");
+  const limited = await enforceRateLimit(req);
+  if (limited) return limited;
+
   const { token, newPassword } = await req.json().catch(() => ({}));
   if (!token || typeof token !== "string") {
     return NextResponse.json({ error: "Invalid reset link." }, { status: 400 });

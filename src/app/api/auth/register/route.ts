@@ -9,6 +9,10 @@ import {
 import { sendVerificationEmail } from "@/lib/email-verification";
 
 export async function POST(req: Request) {
+  const { enforceRateLimit } = await import("@/lib/rate-limit");
+  const limited = await enforceRateLimit(req);
+  if (limited) return limited;
+
   const { email, password, name } = await req.json().catch(() => ({}));
   if (!email || typeof email !== "string" || !password || typeof password !== "string") {
     return NextResponse.json(

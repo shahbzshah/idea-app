@@ -12,6 +12,10 @@ export const dynamic = "force-dynamic";
  * Always returns ok (even for unknown emails) to avoid account enumeration.
  */
 export async function POST(req: Request) {
+  const { enforceRateLimit } = await import("@/lib/rate-limit");
+  const limited = await enforceRateLimit(req);
+  if (limited) return limited;
+
   const { email } = await req.json().catch(() => ({}));
   if (!email || typeof email !== "string") {
     return NextResponse.json({ ok: true });

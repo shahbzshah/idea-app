@@ -11,6 +11,10 @@ export const dynamic = "force-dynamic";
  * cannot be used as a session cookie, and it expires after 24 hours.
  */
 export async function POST(req: Request) {
+  const { enforceRateLimit } = await import("@/lib/rate-limit");
+  const limited = await enforceRateLimit(req);
+  if (limited) return limited;
+
   const body = (await req.json().catch(() => ({}))) as { token?: string };
   const token = typeof body.token === "string" ? body.token.trim() : "";
   if (!token) {
