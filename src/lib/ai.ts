@@ -1,15 +1,17 @@
 /**
  * AI adapter — OpenAI-compatible chat completions. Default provider is
- * the app-wide NVIDIA key (Settings, admin-managed); a signed-in user
- * with their own OpenAI-compatible config (My AI page) uses their own
+ * MegahAI (https://megahai.onrender.com/v1, unified app-wide key in Settings;
+ * model defaults to "auto" and can be set to e.g. "auto:code"); a signed-in
+ * user with their own OpenAI-compatible config (My AI page) uses their own
  * endpoint/key/model instead. Resolution is per call via opts.userId.
  */
 
-const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
-const DEFAULT_NVIDIA_MODEL = "meta/llama-3.2-11b-vision-instruct";
+const MEGAHAI_BASE_URL =
+  process.env.MEGAHAI_BASE_URL || "https://megahai.onrender.com/v1";
+const DEFAULT_MEGAHAI_MODEL = "auto";
 
 export type ResolvedAi = {
-  provider: "nvidia" | "openai";
+  provider: "megahai" | "openai";
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -39,22 +41,22 @@ export async function resolveAi(userId?: string | null): Promise<ResolvedAi> {
       };
     }
   }
-  const key = await getSetting("NVIDIA_API_KEY");
+  const key = await getSetting("MEGAHAI_API_KEY");
   if (!key) {
     throw new AIConfigError(
-      "NVIDIA_API_KEY is not set. Add it in Settings or as an env var."
+      "MEGAHAI_API_KEY is not set. Add it in Settings or as an env var."
     );
   }
   return {
-    provider: "nvidia",
-    baseUrl: NVIDIA_BASE_URL,
+    provider: "megahai",
+    baseUrl: MEGAHAI_BASE_URL,
     apiKey: key,
-    model: (await getSetting("NVIDIA_MODEL")) || DEFAULT_NVIDIA_MODEL,
+    model: (await getSetting("MEGAHAI_MODEL")) || DEFAULT_MEGAHAI_MODEL,
     byok: false,
   };
 }
 
-/** Model a call will use (BYOK model for BYOK users, else NVIDIA setting). */
+/** Model a call will use (BYOK model for BYOK users, else MegahAI setting). */
 export async function getModel(userId?: string | null): Promise<string> {
   if (userId) {
     const { getStoredAiConfig, DEFAULT_OPENAI_MODEL } = await import("@/lib/user-ai");
@@ -64,24 +66,23 @@ export async function getModel(userId?: string | null): Promise<string> {
     }
   }
   const { getSetting } = await import("@/lib/settings");
-  return (await getSetting("NVIDIA_MODEL")) || DEFAULT_NVIDIA_MODEL;
+  return (await getSetting("MEGAHAI_MODEL")) || DEFAULT_MEGAHAI_MODEL;
 }
 
 /**
- * Vision model for the upload front door (plan §4): BYOK users send frames
- * to their own model; otherwise the VISION_MODEL override when set,
- * otherwise the same model the analysis already uses.
+ * Vision model for the upload front door (plan §4): the VISION_MODEL
+ * override when set, otherwise the same model the analysis already uses
+ * (the user's BYOK model, or MegahAI's model).
  */
 export async function getVisionModel(userId?: string | null): Promise<string> {
-  if (userId) return getModel(userId);
   const { getSetting } = await import("@/lib/settings");
-  return (await getSetting("VISION_MODEL")) || (await getModel());
+  return (await getSetting("VISION_MODEL")) || (await getModel(userId));
 }
 
 /** Provider/model labels for stored analysis records. */
 export async function getAiProviderInfo(
   userId?: string | null
-): Promise<{ provider: "nvidia" | "openai"; model: string }> {
+): Promise<{ provider: "megahai" | "openai"; model: string }> {
   const resolved = await resolveAi(userId);
   return { provider: resolved.provider, model: resolved.model };
 }
@@ -100,8 +101,8 @@ export type ChatMessage = {
 export class AIConfigError extends Error {}
 
 /**
- * Turn a chat() failure into a short, user-facing diagnosis. The NVIDIA
- * error carries its HTTP status ("nvidia API error 401: ..."), which is
+ * Turn a chat() failure into a short, user-facing diagnosis. The MegahAI
+ * error carries its HTTP status ("megahai API error 401: ..."), which is
  * the difference between a rejected key and a dead model — the two things
  * the user can actually fix in Settings. Returns a plain message, never
  * the raw upstream body.
@@ -111,8 +112,8 @@ export function aiErrorMessage(err: unknown): string {
   if (msg.includes("Your OpenAI-compatible API key is missing")) {
     return "Your OpenAI-compatible API key is missing. Add it under My AI.";
   }
-  if (msg.includes("NVIDIA_API_KEY is not set")) {
-    return "No NVIDIA API key is set. Add one in Settings → NVIDIA API Key.";
+  if (msg.includes("MEGAHAI_API_KEY is not set")) {
+    return "No MegahAI API key is set. Add one in Settings → MegahAI API Key.";
   }
   const oa = msg.match(/openai API error (\d+)/);
   if (oa) {
@@ -126,23 +127,23 @@ export function aiErrorMessage(err: unknown): string {
       return "Your AI provider rate limit (429). Wait a minute and try again.";
     return `Your AI provider returned an error (${status}${tried ? ` — tried '${tried}'` : ""}). Check the base URL, key and model under My AI.`;
   }
-  const m = msg.match(/nvidia API error (\d+)/);
+  const m = msg.match(/megahai API error (\d+)/i);
   // The model the server actually tried — naming it is the difference
   // between "the save is ignored" and "that model is dead on this key".
   const tried = msg.match(/\(model ([^)]+)\)/)?.[1];
   if (m) {
     const status = m[1];
     if (status === "401")
-      return "NVIDIA rejected the API key (401). The key in Settings is wrong or revoked — paste a fresh key from build.nvidia.com.";
+      return "MegahAI rejected the API key (401). The key in Settings is wrong — copy a fresh unified key from the MegahAI dashboard → Keys page.";
     if (status === "404")
-      return `NVIDIA doesn't offer that model on this key (404 — tried '${tried ?? "unknown"}'). Try a current model in Settings — check build.nvidia.com for the current list.`;
+      return `MegahAI doesn't offer that model (404 — tried '${tried ?? "unknown"}'). Try 'auto' or another model in Settings — check the MegahAI dashboard → Models for the current list.`;
     if (status === "410")
-      return `NVIDIA retired that model (410 — tried '${tried ?? "unknown"}'). Pick a current model in Settings — check build.nvidia.com for the current list.`;
+      return `MegahAI retired that model (410 — tried '${tried ?? "unknown"}'). Pick a current model in Settings — check the MegahAI dashboard → Models for the current list.`;
     if (status === "429")
-      return "NVIDIA rate limit (429). Wait a minute and try again.";
-    return `NVIDIA returned an error (${status}${tried ? ` — tried '${tried}'` : ""}). Try again, and check the key and model in Settings if it keeps failing.`;
+      return "MegahAI rate limit (429). Wait a minute and try again.";
+    return `MegahAI returned an error (${status}${tried ? ` — tried '${tried}'` : ""}). Try again, and check the key and model in Settings if it keeps failing.`;
   }
-  return "The AI is unavailable right now — the AI service is down. Check the NVIDIA API key in Settings.";
+  return "The AI is unavailable right now — the AI service is down. Check the MegahAI API key in Settings.";
 }
 
 export async function chat(

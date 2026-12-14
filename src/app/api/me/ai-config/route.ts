@@ -38,7 +38,7 @@ export async function PUT(req: Request) {
     model?: string;
     apiKey?: string;
   };
-  const provider: AiProvider = body.provider === "openai" ? "openai" : "nvidia";
+  const provider: AiProvider = body.provider === "openai" ? "openai" : "megahai";
 
   if (provider === "openai") {
     // normalizeBaseUrl rejects non-https URLs and private/internal hosts.

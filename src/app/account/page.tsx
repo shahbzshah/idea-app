@@ -7,7 +7,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { Card, LoadingState } from "@/components/ui";
 
 type AiConfig = {
-  provider: "nvidia" | "openai";
+  provider: "megahai" | "openai";
   baseUrl: string;
   model: string;
   hasKey: boolean;
@@ -17,7 +17,7 @@ type AiConfig = {
 export default function AccountPage() {
   usePageTitle("My AI");
   const [loading, setLoading] = useState(true);
-  const [provider, setProvider] = useState<"nvidia" | "openai">("nvidia");
+  const [provider, setProvider] = useState<"megahai" | "openai">("megahai");
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -122,7 +122,7 @@ export default function AccountPage() {
     try {
       const res = await apiFetch("/api/me/ai-config", { method: "DELETE" });
       if (!res.ok) throw new Error("Could not remove the configuration.");
-      setProvider("nvidia");
+      setProvider("megahai");
       setBaseUrl("");
       setModel("");
       setApiKey("");
@@ -222,7 +222,7 @@ export default function AccountPage() {
     }
   }
 
-  const providerBtn = (value: "nvidia" | "openai", title: string, sub: string) => (
+  const providerBtn = (value: "megahai" | "openai", title: string, sub: string) => (
     <button
       type="button"
       onClick={() => setProvider(value)}
@@ -251,7 +251,7 @@ export default function AccountPage() {
       <div className="mb-6">
         <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground">My AI</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Use the shared app key, or bring your own OpenAI-compatible endpoint and key.
+          Use the shared MegahAI app key, or bring your own OpenAI-compatible endpoint and key.
           Your key is stored encrypted and never shown again.
         </p>
       </div>
@@ -290,7 +290,7 @@ export default function AccountPage() {
 
       <Card className="flex flex-col gap-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="group" aria-label="AI provider">
-          {providerBtn("nvidia", "Shared app key", "Default. Counts toward the daily AI cap.")}
+          {providerBtn("megahai", "Shared app key (MegahAI)", "Default. Counts toward the daily AI cap.")}
           {providerBtn("openai", "OpenAI-compatible (own key)", "Your endpoint, your bill, no shared cap.")}
         </div>
 

@@ -154,7 +154,7 @@ export async function buildDocMessages(
   // Only the newest export batch feeds the docs — same scoping as the
   // coverage/review routes (864cb5d). Before this, EVERY version's HTML
   // went in (83 files on the trading journal), blowing the prompt past
-  // the model's context limit: NVIDIA answered 400 for all 15 AI docs
+  // the model's context limit: the provider answered 400 for all 15 AI docs
   // while the two kinds that skip design context (RULES, BUILD_GUIDE)
   // succeeded. Total budget keeps the section inside what the review
   // route already proved the model handles.
@@ -262,7 +262,7 @@ export async function snapshotDocVersion(
  * and /api/docs/align.
  *
  * The previous content is snapshotted into DocumentVersion before overwriting,
- * and the NVIDIA call is logged to AiUsage (kind "docgen").
+ * and the AI call is logged to AiUsage (kind "docgen").
  */
 export async function generateDocForIdea(
   ideaId: string,

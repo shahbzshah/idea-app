@@ -5,11 +5,11 @@ import { checkUrlShape } from "@/lib/url-safety";
 /**
  * Per-user AI provider config (BYOK). A user can point the AI adapter at
  * any OpenAI-compatible endpoint with their own key; otherwise the shared
- * app-level NVIDIA key (lib/settings) is used. Keys are stored encrypted
+ * app-level MegahAI key (lib/settings) is used. Keys are stored encrypted
  * (AES-256-GCM via lib/settings) and never returned by any API.
  */
 
-export type AiProvider = "nvidia" | "openai";
+export type AiProvider = "megahai" | "openai";
 
 export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
 export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
@@ -40,7 +40,7 @@ export async function hasBYOK(userId: string): Promise<boolean> {
 export async function publicAiConfig(userId: string) {
   const row = await getStoredAiConfig(userId);
   return {
-    provider: (row?.provider === "openai" ? "openai" : "nvidia") as AiProvider,
+    provider: (row?.provider === "openai" ? "openai" : "megahai") as AiProvider,
     baseUrl: row?.baseUrl ?? "",
     model: row?.model ?? "",
     hasKey: !!row?.apiKeyEnc,

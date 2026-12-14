@@ -99,7 +99,7 @@ export async function POST(req: Request) {
     tokensIn: estimateTokens(DRAFT_SYSTEM.length + draftUserPrompt.length),
   });
 
-  // The AI call is the failure point when the NVIDIA key/model is dead:
+  // The AI call is the failure point when the MegahAI key/model is dead:
   // an uncaught throw used to 500 with an EMPTY body, so the client showed
   // the raw "Unexpected end of JSON input" error. Return a real JSON error.
   let reply: string;

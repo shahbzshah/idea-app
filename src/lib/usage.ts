@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 
 /**
- * Estimates token counts from character lengths when the NVIDIA API response
+ * Estimates token counts from character lengths when the AI provider response
  * carries no usage block (it usually does not).
  */
 export function estimateTokens(chars: number): number {
@@ -9,7 +9,7 @@ export function estimateTokens(chars: number): number {
 }
 
 /**
- * Records one NVIDIA call for a user/project.
+ * Records one AI call for a user/project.
  * kind: "docgen" | "refine" | "design" | "intake" | "stitch".
  *
  * Log the row BEFORE the AI call (an attempt counts against the daily

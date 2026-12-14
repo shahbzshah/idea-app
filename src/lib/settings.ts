@@ -74,18 +74,18 @@ export async function decryptValue(stored: string): Promise<string> {
 /** Setting keys the Settings page manages. */
 export const SETTING_DEFS = [
   {
-    key: "NVIDIA_API_KEY",
-    label: "NVIDIA API Key",
-    hint: "Powers all AI: analysis, Refine chat, doc generation. Get one at build.nvidia.com.",
+    key: "MEGAHAI_API_KEY",
+    label: "MegahAI API Key",
+    hint: "Powers all AI: analysis, Refine chat, doc generation. Copy the unified key from the MegahAI dashboard → Keys page.",
     secret: true,
-    env: "NVIDIA_API_KEY",
+    env: "MEGAHAI_API_KEY",
   },
   {
-    key: "NVIDIA_MODEL",
-    label: "NVIDIA Model (optional)",
-    hint: "Defaults to meta/llama-3.2-11b-vision-instruct when empty.",
+    key: "MEGAHAI_MODEL",
+    label: "MegahAI Model (optional)",
+    hint: "Defaults to auto (MegahAI picks the best available model) when empty. Use auto:code (or another MegahAI model) to override.",
     secret: false,
-    env: "NVIDIA_MODEL",
+    env: "MEGAHAI_MODEL",
   },
   {
     key: "STITCH_API_KEY",
@@ -97,7 +97,7 @@ export const SETTING_DEFS = [
   {
     key: "VISION_MODEL",
     label: "Vision Model (optional)",
-    hint: "Model used to read uploaded images and video frames. Empty means the NVIDIA Model above (which itself defaults to meta/llama-3.2-11b-vision-instruct).",
+    hint: "Model used to read uploaded images and video frames. Empty means the MegahAI Model above (which itself defaults to auto).",
     secret: false,
     env: "VISION_MODEL",
   },
@@ -112,7 +112,7 @@ export const SETTING_DEFS = [
   {
     key: "RESEND_API_KEY",
     label: "Resend API Key",
-    hint: "For password-reset emails. Get a free key at resend.com (100 emails/day). Without this, the forgot-password flow can't send emails.",
+    hint: "For password-reset and email-verification emails. Get a free key at resend.com (100 emails/day). Without this, new accounts can't verify their email and forgot-password can't send emails.",
     secret: true,
     env: "RESEND_API_KEY",
     multiline: false,
@@ -142,7 +142,7 @@ export const SETTING_DEFS = [
   {
     key: "DEV_NO_AUTH_UNTIL",
     label: "Dev login bypass until (optional)",
-    hint: "While this names a future time (ISO date, e.g. 2026-11-28T05:00:00Z), login is off and every visitor uses the app as the owner. Settings, GitHub and share links still need a real login. Empty means normal login.",
+    hint: "Local development only — ignored in production. While this names a future time (ISO date, e.g. 2026-11-28T05:00:00Z), login is off and every visitor uses the app as the owner. Settings, GitHub and share links still need a real login. Empty means normal login.",
     secret: false,
     env: "DEV_NO_AUTH_UNTIL",
   },

@@ -1,7 +1,7 @@
 /**
  * AI analysis for Opportunity Hunter features.
  *
- * Uses the shared NVIDIA-backed `chat()` adapter from `@/lib/ai`.
+ * Uses the shared `chat()` adapter from `@/lib/ai` (MegahAI or the user's BYOK).
  */
 
 import { chat, getAiProviderInfo } from "@/lib/ai";

@@ -163,7 +163,7 @@ Keep the output stable between runs: list gaps in the SAME order as the FEATURES
       throw new Error("AI returned an invalid review.");
     }
 
-    // Track NVIDIA token consumption (estimated — the API returns no usage).
+    // Track AI token consumption (estimated — the API returns no usage).
     await logAiUsage({
       userId: auth.user.id,
       projectId,

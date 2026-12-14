@@ -1,13 +1,14 @@
-# The-Tool — Opportunity Hunter + Ideas App
+# Ideas App
 
 Find underrated Play Store opportunities, refine them with AI, design them in
 Stitch, document them into a full build pack, and export the pack to a zip or
 straight to GitHub.
 
+- **Canonical repo:** https://github.com/shahbzshah/idea-app
 - **Live:** https://app-green-ten-35.vercel.app/
-- **Repo:** https://github.com/shahbzshah/The-Tool
 - **Stack:** Next.js 14 (App Router) + TypeScript + Tailwind CSS v4, Prisma +
-  PostgreSQL (Supabase), NVIDIA AI, Vercel hosting.
+  PostgreSQL, MegahAI (shared provider) + optional BYOK OpenAI-compatible
+  endpoint, Vercel hosting.
 
 ## Pipeline
 
@@ -29,10 +30,11 @@ Hunter → Refine → Design → Docs → Export
    questions). The spec updates live from the conversation; the pitch is
    editable in place.
 3. **Design** — generate a Stitch prompt from the refined idea (audience,
-   monetisation, every feature, locked stack, and a smart colour palette —
-   never grey), upload Stitch exports as versions, and run the feature
-   coverage audit + design review with AI. Copy-missing-features and
-   copy-all-fixes buttons paste straight back into Stitch.
+   monetisation, every feature, locked stack, and a deterministic palette
+   from the anchor-corpus engine), auto-generate screens or upload Stitch
+   exports as versions, preview them in a sandboxed viewer, and run the
+   feature coverage audit + design review with AI. Copy-fixes and
+   send-fixes-to-Stitch close the loop.
 4. **Docs** — generate **19 document kinds** (Refined Brief, PRD, BRD,
    Technical Spec, User Stories, Workflow, Database Schema, API Spec,
    Design System, UI Inventory, Folder Structure, Rules, Architecture,
@@ -45,9 +47,10 @@ Hunter → Refine → Design → Docs → Export
    and saved by hand from the Docs page.
 5. **Export** — download the full build pack as a zip (all docs + `.env.example`
    + `.gitignore` + a vendored agent-skills bundle), share a public
-   read-only link, or **push the pack to GitHub as a repo** in one commit
-   (OAuth connect from the Export page; the connection is shared, pushes
-   are owner-scoped; Disconnect is admin-only).
+   read-only link (expires after 30 days, owner-revocable), or **push the
+   pack to GitHub as a repo** in one commit. Each user connects their own
+   GitHub account from the Export page; tokens are stored encrypted per user
+   and never shared between accounts.
 
 ## Platform switch
 
@@ -59,104 +62,171 @@ platform's framework.
 
 ## AI
 
-- **Provider:** NVIDIA only (`https://integrate.api.nvidia.com/v1`).
-- **Model:** set in **Settings → NVIDIA Model**. The code default
-  (`meta/llama-3.2-11b-vision-instruct`) is retired — if the Settings
-  value is ever cleared, AI breaks until a working model is saved again.
-  Working model as of Nov 2026: `google/gemma-4-31b-it`.
-- **Quota:** 200 AI calls per 24 hours (shared across all accounts).
+- **Default provider:** MegahAI (`https://megahai.onrender.com/v1`, override
+  with `MEGAHAI_BASE_URL`) using the unified key in **Settings → MegahAI API
+  Key** (`MEGAHAI_API_KEY`).
+- **Model:** set in **Settings → MegahAI Model** (`MEGAHAI_MODEL`). Empty
+  defaults to `auto`; `auto:code` and other MegahAI models can be set there.
+  `VISION_MODEL` overrides the model used for uploaded images/video frames.
+- **BYOK:** any signed-in user can configure their own OpenAI-compatible
+  endpoint, key and model under **My AI** (`/account`). BYOK calls use that
+  provider and don't count against shared-key caps or the email-verification
+  gate.
+- **Quota:** 200 AI calls per user per 24 hours on the shared key, plus a
+  global daily ceiling across shared-key users (`GLOBAL_AI_DAILY_CAP`,
+  default 2000; BYOK volume excluded).
 - **Keys:** Settings values are AES-256-GCM encrypted in the database and
   **win over env vars**; env vars are the fallback.
 
 ## Auth & accounts
 
-- Email + password, open signup. Data is owner-scoped: an account only
-  sees its own ideas, projects and packs.
+- Email + password signup. New accounts must click the emailed verification
+  link before AI routes work (`POST /api/auth/verify-email`; the link is a
+  24-hour purpose-bound signed token, not a session). Resend from **My AI**
+  or `POST /api/auth/verify-email/send`.
+- Sessions are 7-day JWTs (24 hours for admins) signed with `AUTH_SECRET`.
+  Password change/reset bumps `User.sessionVersion`, invalidating every
+  existing session.
+- Data is owner-scoped: an account only sees its own ideas, projects and
+  packs. Share links are public read-only, expire after 30 days, record
+  `lastViewedAt`, and can be revoked by the owner.
 - Admin is the owner email (`megahent8@gmail.com`, overridable with the
-  `ADMIN_EMAIL` env var). Only the admin can open Settings, reset
-  passwords, manage the watchlist keywords, or disconnect GitHub.
-- AI error replies name the NVIDIA HTTP status and the model tried, and
+  `ADMIN_EMAIL` env var). Only the admin can open Settings, reset passwords,
+  or manage watchlist keywords.
+- AI error replies name the provider HTTP status and the model tried, and
   are never saved to chat history.
+- Durable per-IP rate limits live in Postgres (`RateLimitBucket`): auth
+  routes 5/min, signup 5 per 15 min, expensive AI/Stitch/upload routes 30/min.
+  The platform IP headers (`x-vercel-forwarded-for` / `x-real-ip`) are
+  preferred over client-supplied `x-forwarded-for`.
 
 ## Dev login bypass
 
-For development, login can be switched off for a bounded time: set
-**Settings → Dev login bypass until** (or the `DEV_NO_AUTH_UNTIL` env var)
-to a future ISO date. While it names a future time, signed-out visitors
-use the app as the owner; Settings, GitHub, admin routes, share-link
-creation and watchlist keyword writes still need a real login. It
-switches itself back on when the time passes — clear the field to end it
-early. The database value is cached for 60 seconds, so a change takes up
-to a minute to take effect.
+Local development only — **ignored in production** (`NODE_ENV=production`
+always requires a real session). In development, set **Settings → Dev login
+bypass until** (or `DEV_NO_AUTH_UNTIL`) to a future ISO date; signed-out
+visitors use the app as the owner until then. Settings, GitHub, share-link
+creation, verification/reset emails and watchlist keyword writes still need
+a real session. The database value is cached for 60 seconds.
 
 ## Quickstart
 
 ```bash
 npm install
-# Required env (or set them in Settings after first run):
+# Required env (or set keys in Settings after first run):
 #   DATABASE_URL=postgresql://...   # Postgres — the schema provider is PostgreSQL
-#   NVIDIA_API_KEY=...              # powers all AI
+#   MEGAHAI_API_KEY=...             # powers shared AI
+#   AUTH_SECRET=...                 # required in production; dev can fall back to a DB row
 # Optional:
-#   NVIDIA_MODEL=...                # e.g. google/gemma-4-31b-it
-#   AUTH_SECRET=...                 # auto-generated and stored in the DB if unset
+#   MEGAHAI_MODEL=auto              # or auto:code / another MegahAI model
+#   VISION_MODEL=...
+#   RESEND_API_KEY=...              # required to email verification/reset links
+#   NEXT_PUBLIC_APP_URL=...         # base URL for emailed links
 #   ADMIN_EMAIL=...                 # defaults to megahent8@gmail.com
-npx prisma generate && npx prisma db push
-npm run dev
+npx prisma generate
+npx prisma migrate deploy
+npm run dev        # or `npm run dev:keep` (watchdog; restarts `next dev` on exit)
 ```
 
-Open http://localhost:3000 — register an account to start.
-
-> Local note: the checked-in `.env` points at a SQLite file while the
-> schema provider is PostgreSQL, so `prisma db push` fails locally. Use
-> `npx prisma generate && npx next build` to verify a local build.
+Open http://localhost:3000 — register an account to start (the first account
+becomes admin). Requires Node 20+ and a reachable PostgreSQL database; there
+is no SQLite fallback.
 
 ## Deployment
 
-- **Vercel** project `app-green-ten-35`, auto-deploys from `main`.
-- Build command (in `package.json`):
-  `prisma generate && prisma db push && node prisma/backfill-userid.mjs && next build`
-  (the backfill is fail-safe — it exits 0 when the DB is unreachable).
+- **Vercel** project `app-green-ten-35`, auto-deploys from this repo's `main`.
+- Build command (`package.json`):
+  `prisma generate && prisma migrate deploy && next build`
+- **Set `AUTH_SECRET` before deploying** — the production server refuses to
+  start without it. Use the current `APP_SECRET` DB row value so existing
+  sessions and encrypted settings keep working, then delete the `APP_SECRET`
+  row.
+- **Existing databases (pre-migration):** the repo previously used
+  `prisma db push`; mark the baseline once before the first
+  `migrate deploy`:
+
+  ```bash
+  npx prisma migrate resolve --applied 20261214120000_baseline
+  npx prisma migrate deploy
+  ```
+
+  Fresh databases just run `npx prisma migrate deploy`.
+- **Email:** add `RESEND_API_KEY` (and `RESEND_FROM`) in Settings/env so
+  verification and password-reset emails send; existing users were
+  grandfathered as verified, new signups need the email to unlock AI.
+- **GitHub:** the old shared `GITHUB_TOKEN` setting is gone. Configure the
+  OAuth App (Settings → GitHub) and each user reconnects from the Export
+  page; tokens live in `GitHubConnection` per user.
+- **CI:** `.github/workflows/ci.yml` runs typecheck, security/palette/worker/
+  detector tests, `npm run build` against a fresh Postgres service (which
+  also proves migrations apply from empty), and an advisory `npm audit`.
 - Deploy status is checked via the GitHub commit-status API — the Vercel
   API returns 403 from this environment.
 
 ## Daily watchlist
 
 The cron `thetool-daily-watchlist-scan` fires daily at ~06:51 EAT and
-calls `POST /api/hunter/watchlist`, authenticated by an Ed25519 request
-signature (public key in Settings → Cron Public Key). It stays silent on
-success. Keywords are editable in Settings (admin only).
+calls `POST /api/hunter/watchlist`, authenticated only by the body-bound
+Ed25519 request signature (public key in Settings → Cron Public Key). The
+legacy `CRON_SECRET` bearer path was removed. It stays silent on success.
+Keywords are editable in Settings (admin only).
 
 ## Project structure
 
 - `src/app/` — Next.js App Router pages + API routes
+- `src/middleware.ts` — page auth + nonce-based CSP for the app shell
 - `src/lib/` — the moving parts:
-  - `ai.ts` (NVIDIA client), `ai-quota.ts` (200/day), `settings.ts`
-    (encrypted Settings store), `auth.ts` (sessions, owner/bypass rules)
+  - `ai.ts` (MegahAI + BYOK adapter), `ai-quota.ts` (verification gate,
+    per-user + global caps), `user-ai.ts` (BYOK config), `settings.ts`
+    (encrypted Settings store), `auth.ts` (sessions, session versioning,
+    email verification tokens)
+  - `url-safety.ts` (SSRF guard shared by intake and AI-test routes),
+    `rate-limit.ts` (Postgres rate limiter), `cron-auth.ts` (body-bound
+    Ed25519 cron auth)
+  - `github.ts` + `github-connection.ts` (GitHub API + per-user OAuth token),
+    `export-pack.ts`, `share` handling under `src/app/share`
   - `docgen.ts` (doc prompts + generation), `decisions.ts` (locked
-    decisions + detection), `consistency.ts` (audit),
-    `export-pack.ts` (pack builder), `github.ts` (GitHub API),
-    `palettes.ts` (smart colour palettes), `platforms.ts` (mobile/web)
+    decisions + detection), `consistency.ts` (audit), `platforms.ts`
+  - `preview-html.ts` + `src/app/api/preview/[id]/route.ts` (sandboxed
+    Stitch preview HTML with its own CSP)
+  - `palette-engine.ts` + `src/lib/color-anchors.json` (deterministic
+    palette engine; source in `scripts/color/`)
   - `hunter/` (Play Store scraper, scoring, revenue estimate, trends,
-    watchlist), `intake/` (upload-to-idea front door)
+    watchlist), `intake/` (upload-to-idea front door), `stitch.ts`
 - `src/components/` — UI components (`StackLockPanel`, `DecisionsPanel`, …)
-- `prisma/` — schema + backfill scripts
-- `scripts/detector-test.mjs` — regression tests for the decision
-  detector (`npm run test:detector`, 27 cases)
+- `prisma/` — schema, migrations, manual backfill script
+- `scripts/` — regression tests + tooling:
+  - `security-test.mjs` (`npm run test:security`) — URL/SSRF guard
+  - `color-test.mjs` (`npm run test:color`) — palette engine
+  - `worker-test.mjs` (`npm run test:worker`) — design worker
+  - `detector-test.mjs` (`npm run test:detector`) — decision detector
+  - `keep-dev.mjs` (`npm run dev:keep`) — dev server watchdog
+  - `palette-lab.mjs`, `calibrate.mjs` — palette proof sheet / calibration
+- `docs/PRD-autonomous.md` — product draft for the deferred autonomous
+  bridge/OpenClaw work; no orchestrator code ships here yet.
 
 ## Gotchas
 
-- **`middleware.ts` lives in `src/`** (with the App Router) and runs the
-  login redirect + API rate limiting. It was stuck at the repo root, where
-  Next.js ignores it while `src/app` exists, so neither gate ever ran;
-  `requireUser` in the API routes was the only thing enforcing login. The
-  earlier "move to `src/`" attempts failed because `vercel.json`
-  (services/rewrite multi-service config, now deleted) broke the Vercel
-  build. Re-test a Vercel preview deploy before touching production.
-  Note: the rate limiter is in-memory, per serverless function instance —
-  not global. Fine at current load; if abuse appears, move it to a shared
-  store (e.g. Upstash/Redis) rather than "fixing" it inline.
-- **Settings are global** — one shared value per key across all accounts,
-  including the GitHub token and the AI model.
+- **`middleware.ts` lives in `src/`** (with the App Router) and runs page
+  auth + the per-request nonce CSP. API rate limiting is **not** in
+  middleware (Prisma can't run in the edge runtime); it lives in
+  `src/lib/rate-limit.ts` and is invoked by `requireUser` and the public
+  auth routes.
+- **Preview HTML has its own CSP.** `/api/preview/[id]` allows Tailwind CDN
+  and inline scripts for third-party Stitch exports and is skipped by the
+  app CSP middleware; app pages drop script `'unsafe-inline'` and the
+  Tailwind CDN, using a per-request nonce (`layout.tsx` reads `x-nonce` for
+  its inline scripts). Keep preview iframes `sandbox="allow-scripts"` without
+  `allow-same-origin`.
+- **Settings are global** per key, except per-user data: GitHub tokens
+  (`GitHubConnection`) and AI provider config (`UserAiConfig`) are scoped to
+  each account.
+- **`next build` while `next dev` is running corrupts `.next` and can kill
+  in-flight requests** — stop the dev server/watchdog before building.
+- **Prisma engine DLL locks** — stop dev before `prisma migrate deploy`,
+  `prisma db push` or `prisma generate`.
+- **App secret:** production needs `AUTH_SECRET` in env; the dev-only DB
+  fallback is never used in production.
 - **Doc generation is slow on big docs** — the UI doc can exceed the
   default 120 s AI timeout; generation uses a 240 s timeout with one
   automatic retry.

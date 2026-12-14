@@ -169,7 +169,7 @@ model UserAiConfig {
   id        String   @id @default(cuid())
   userId    String   @unique
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider  String   @default("nvidia") // nvidia (shared app key) | openai (own key/endpoint)
+  provider  String   @default("megahai") // megahai (shared app key) | openai (own key/endpoint)
   baseUrl   String?
   apiKeyEnc String?
   stitchKeyEnc String? // user's own Stitch API key (encrypted), for the auto-generation hand
@@ -328,7 +328,7 @@ model OpportunityAnalysis {
   opportunityId String?
   opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   appId         String
-  provider      String      @default("nvidia")
+  provider      String      @default("megahai")
   content       String // JSON: full AI analysis shape
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
@@ -351,7 +351,7 @@ model TrendIdea {
 }
 
 model AppSetting {
-  key       String   @id // e.g. NVIDIA_API_KEY, NVIDIA_MODEL, CRON_SECRET
+  key       String   @id // e.g. MEGAHAI_API_KEY, MEGAHAI_MODEL, CRON_PUBLIC_KEY
   value     String   // AES-256-GCM encrypted, base64
   updatedAt DateTime @updatedAt
 }

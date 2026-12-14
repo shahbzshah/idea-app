@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { aiErrorMessage } from "@/lib/ai";
+import { aiErrorMessage, getAiProviderInfo } from "@/lib/ai";
 import { analyzeOpportunity } from "@/lib/hunter/ai";
 import { getEvidencePacket } from "@/lib/hunter/evidence";
 
@@ -67,11 +67,12 @@ export async function POST(req: Request) {
   // Keep the old analysis as a snapshot — every run adds a version and
   // the detail page lists them newest-first. Nothing is deleted here;
   // a version is removed only via its own Delete button.
+  const aiInfo = await getAiProviderInfo(auth.user.id);
   await prisma.opportunityAnalysis.create({
     data: {
       opportunityId: opp.id,
       appId: opp.appId,
-      provider: "nvidia",
+      provider: aiInfo.provider,
       content: JSON.stringify(analysis),
     },
   });
