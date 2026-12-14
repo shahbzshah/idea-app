@@ -4,12 +4,15 @@ import Link from "next/link";
 
 export const PIPELINE_STEPS = ["Hunter", "Refine", "Design", "Docs", "Export"] as const;
 
+/** Icons per stage (Material Symbols names), shared with the mobile drawer. */
+export const STEP_ICONS = ["radar", "tune", "dashboard_customize", "description", "ios_share"] as const;
+
 export type PipelineStepperProps = {
   /** 0-based index of the active stage. */
   current: number;
   /**
    * Backward-navigation hrefs, one per step (null = no link). Completed
-   * steps render as links only when an href is given; the active and
+   * steps render as links only when an href is supplied; the active and
    * future steps never link (forward jumps stay blocked).
    */
   links?: Array<string | null>;
@@ -17,9 +20,10 @@ export type PipelineStepperProps = {
 };
 
 /**
- * The numbered 1–5 header stepper. Completed steps show a tick and link
- * backward when an href is supplied; the active step gets a rust-red
- * underline and bold text; future steps are muted with a lock icon.
+ * The pipeline stepper, rendered as pills (active = solid lime pill with
+ * icon + label, completed = bordered pill linking backward, future =
+ * muted pill with a lock). Used in the mobile drawer; on desktop the
+ * steps live in the floating bottom dock (see AppHeader).
  */
 export default function PipelineStepper({
   current,
@@ -27,53 +31,43 @@ export default function PipelineStepper({
   className = "",
 }: PipelineStepperProps) {
   return (
-    <nav aria-label="Pipeline" className={`flex items-center gap-1 ${className}`}>
+    <nav aria-label="Pipeline" className={`flex items-center gap-1.5 ${className}`}>
       {PIPELINE_STEPS.map((label, i) => {
         const isActive = i === current;
         const isDone = i < current;
         const href = isDone ? links?.[i] ?? null : null;
         const inner = (
           <>
-            {isDone ? (
-              <span
-                aria-hidden
-                className="material-symbols text-[13px] leading-none text-score-high"
-              >
-                check
+            <span aria-hidden className="material-symbols text-[16px] leading-none">
+              {STEP_ICONS[i]}
+            </span>
+            <span>{label}</span>
+            {isDone && (
+              <span aria-hidden className="material-symbols text-[14px] leading-none text-score-high">
+                check_circle
               </span>
-            ) : !isActive ? (
-              <span aria-hidden className="material-symbols text-[13px] leading-none">
+            )}
+            {!isActive && !isDone && (
+              <span aria-hidden className="material-symbols text-[12px] leading-none opacity-70">
                 lock
               </span>
-            ) : (
-              <span className="text-[10px]">{String(i + 1).padStart(2, "0")}</span>
             )}
-            <span>{label}</span>
           </>
         );
-        const cls = `flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] ${
+        const cls = `flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-colors ${
           isActive
-            ? "border-b-2 border-primary font-semibold text-foreground"
+            ? "bg-primary font-semibold text-primary-foreground"
             : isDone
-              ? "text-foreground hover:bg-muted"
-              : "text-muted-foreground/70"
+              ? "border border-border bg-card font-medium text-foreground hover:border-primary/60 hover:text-primary"
+              : "cursor-not-allowed text-muted-foreground/60"
         }`;
-        return (
-          <span key={label} className="flex items-center gap-1">
-            {i > 0 && (
-              <span aria-hidden className="text-muted-foreground/50">
-                ›
-              </span>
-            )}
-            {href ? (
-              <Link href={href} className={cls} title={`Back to ${label}`}>
-                {inner}
-              </Link>
-            ) : (
-              <span className={cls} aria-current={isActive ? "step" : undefined}>
-                {inner}
-              </span>
-            )}
+        return href ? (
+          <Link key={label} href={href} className={cls} title={`Back to ${label}`}>
+            {inner}
+          </Link>
+        ) : (
+          <span key={label} className={cls} aria-current={isActive ? "step" : undefined}>
+            {inner}
           </span>
         );
       })}

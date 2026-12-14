@@ -1,0 +1,987 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Opportunity Hunter — Ideas App</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'amber': '#FF671A',
+        'light-primary': '#416900',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#84CC16',
+        'light-on-primary-container': '#315200',
+        'light-secondary': '#A63C00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDBCE',
+        'light-on-secondary-container': '#370E00',
+        'light-tertiary': '#006C49',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#3CD096',
+        'light-on-tertiary-container': '#005438',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FBF8FF',
+        'light-on-background': '#1A1B22',
+        'light-surface': '#FBF8FF',
+        'light-surface-dim': '#DAD9E3',
+        'light-surface-bright': '#FBF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F2FD',
+        'light-surface-container': '#EEEDF7',
+        'light-surface-container-high': '#E8E7F1',
+        'light-surface-container-highest': '#E3E1EC',
+        'light-on-surface': '#1A1B22',
+        'light-surface-variant': '#DDE6CB',
+        'light-on-surface-variant': '#424936',
+        'light-outline': '#727A64',
+        'light-outline-variant': '#C1CAB0',
+        'light-inverse-surface': '#2F3038',
+        'light-inverse-on-surface': '#F1EFFA',
+        'light-inverse-primary': '#91DB2A',
+        'light-warning': '#904D00',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFDCC3',
+        'light-on-warning-container': '#2F1500',
+        'light-success': '#006D30',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#95F8A7',
+        'light-on-success-container': '#00210A',
+        'dark-primary': '#9EE939',
+        'dark-on-primary': '#1F3700',
+        'dark-primary-container': '#84CC16',
+        'dark-on-primary-container': '#315200',
+        'dark-secondary': '#FF671A',
+        'dark-on-secondary': '#1A0800',
+        'dark-secondary-container': '#591C00',
+        'dark-on-secondary-container': '#FFDBCE',
+        'dark-tertiary': '#5FEDB0',
+        'dark-on-tertiary': '#003824',
+        'dark-tertiary-container': '#3CD096',
+        'dark-on-tertiary-container': '#005438',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#12131A',
+        'dark-on-background': '#E3E1EC',
+        'dark-surface': '#12131A',
+        'dark-surface-dim': '#12131A',
+        'dark-surface-bright': '#383941',
+        'dark-surface-container-lowest': '#0D0E15',
+        'dark-surface-container-low': '#1A1B22',
+        'dark-surface-container': '#1E1F26',
+        'dark-surface-container-high': '#292931',
+        'dark-surface-container-highest': '#33343C',
+        'dark-on-surface': '#E3E1EC',
+        'dark-surface-variant': '#424936',
+        'dark-on-surface-variant': '#C1CAB0',
+        'dark-outline': '#8B947D',
+        'dark-outline-variant': '#424936',
+        'dark-inverse-surface': '#E3E1EC',
+        'dark-inverse-on-surface': '#2F3038',
+        'dark-inverse-primary': '#416900',
+        'dark-warning': '#FFB77D',
+        'dark-on-warning': '#4D2600',
+        'dark-warning-container': '#6E3900',
+        'dark-on-warning-container': '#FFDCC3',
+        'dark-success': '#79DB8D',
+        'dark-on-success': '#003916',
+        'dark-success-container': '#005323',
+        'dark-on-success-container': '#95F8A7',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.05, 0.7, 0.1, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row bg-dark-surface text-dark-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Navigation Sidebar -->
+    <aside aria-label="Primary navigation" class="w-full lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-dark-outline-variant bg-dark-surface-container-lowest flex flex-col justify-between">
+      <div class="p-gutter-md flex flex-col gap-gutter-lg">
+        <!-- Brand -->
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <a href="#top" class="flex items-center gap-gutter-sm text-dark-on-surface hover:text-dark-primary transition-colors duration-state-change">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-dark-primary text-dark-on-primary font-mono text-mono-md font-bold" data-design-text-token="mono-md">I</span>
+            <span class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Ideas App</span>
+          </a>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-xs bg-dark-surface-container border border-dark-outline-variant" title="Available scan credits">
+            <span class="material-symbols-outlined text-[14px] text-amber" aria-hidden="true">bolt</span>
+            <span class="font-mono text-mono-sm text-dark-on-surface tabular-nums" data-design-text-token="mono-sm">8</span>
+          </span>
+        </div>
+
+        <!-- Sidebar Quick Search -->
+        <label class="relative flex items-center">
+          <span class="sr-only">Quick jump</span>
+          <span aria-hidden="true" class="material-symbols-outlined text-[16px] text-dark-on-surface-variant absolute left-3 pointer-events-none">search</span>
+          <input type="search" placeholder="Search..." class="w-full rounded-sm bg-dark-surface-container border border-dark-outline-variant pl-9 pr-10 py-1.5 text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-2 focus:ring-dark-primary/20 focus:outline-none">
+          <span class="font-mono text-mono-sm text-dark-on-surface-variant absolute right-2.5 pointer-events-none" data-design-text-token="mono-sm">⌘K</span>
+        </label>
+
+        <!-- Pipeline Stages -->
+        <nav class="flex flex-col gap-gutter-xs" aria-label="Pipeline stages">
+          <span class="px-2.5 pb-1 font-mono text-mono-sm text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="mono-sm">Pipeline</span>
+
+          <a href="#hunter" aria-current="page" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm bg-dark-primary text-dark-on-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">radar</span>
+            <span class="font-label text-label-md flex-1" data-design-text-token="label-md">01 Hunter</span>
+          </a>
+
+          <a href="#refine" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+            <span class="font-label text-label-md flex-1" data-design-text-token="label-md">02 Refine</span>
+          </a>
+
+          <a href="#design" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard_customize</span>
+            <span class="font-label text-label-md flex-1" data-design-text-token="label-md">03 Design</span>
+          </a>
+
+          <a href="#docs" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">description</span>
+            <span class="font-label text-label-md flex-1" data-design-text-token="label-md">04 Docs</span>
+          </a>
+
+          <a href="#export" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">ios_share</span>
+            <span class="font-label text-label-md flex-1" data-design-text-token="label-md">05 Export</span>
+          </a>
+        </nav>
+
+        <!-- Workspace Links -->
+        <nav class="flex flex-col gap-gutter-xs" aria-label="Workspace">
+          <span class="px-2.5 pb-1 font-mono text-mono-sm text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="mono-sm">Workspace</span>
+
+          <a href="#history" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
+            <span class="font-label text-label-md flex-1" data-design-text-token="label-md">History</span>
+            <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">3</span>
+          </a>
+
+          <a href="#watchlist" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+            <span class="font-label text-label-md flex-1" data-design-text-token="label-md">Watchlist</span>
+            <span id="nav-watchlist-count" class="font-mono text-mono-sm text-amber tabular-nums" data-design-text-token="mono-sm">12</span>
+          </a>
+
+          <a href="#methodology" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+            <span class="font-label text-label-md flex-1" data-design-text-token="label-md">Methodology</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer -->
+      <div class="p-gutter-md border-t border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-dark-surface-container border border-dark-outline-variant font-label text-label-sm text-dark-primary" data-design-text-token="label-sm">MK</span>
+          <div class="flex flex-col min-w-0">
+            <span class="font-label text-label-sm text-dark-on-surface truncate" data-design-text-token="label-sm">Maker Lab</span>
+            <span class="font-body text-body-sm text-dark-on-surface-variant truncate" data-design-text-token="body-sm">Pro Telemetry</span>
+          </div>
+        </div>
+        <button type="button" aria-label="Sign out" class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant hover:text-dark-primary hover:border-dark-primary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Center Workspace + Right Radar -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Compact Top Utility Header -->
+      <header class="h-14 border-b border-dark-outline-variant bg-dark-surface-container-lowest px-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-block w-2 h-2 rounded-full bg-amber" aria-hidden="true"></span>
+          <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">Stage 01</span>
+          <span class="text-dark-on-surface-variant" aria-hidden="true">/</span>
+          <span class="font-label text-label-md text-dark-on-surface" data-design-text-token="label-md">Opportunity Hunter</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-sm text-amber hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">help</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">How this works</span>
+          </button>
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Theme settings" class="inline-flex items-center justify-center w-9 h-9 rounded-sm bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant hover:text-dark-primary hover:border-dark-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content + Right Radar Grid -->
+      <main id="top" class="flex-1 p-gutter-lg">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+          <!-- Main Stream (8 columns) -->
+          <div class="xl:col-span-8 flex flex-col gap-gutter-lg min-w-0">
+
+            <!-- Title Block -->
+            <section class="flex flex-col gap-gutter-xs">
+              <h1 class="font-display text-display-lg text-dark-on-surface text-balance" data-design-text-token="display-lg">Opportunity Hunter</h1>
+              <p class="font-body text-body-lg text-dark-on-surface-variant text-pretty max-w-2xl" data-design-text-token="body-lg">
+                Trending app ideas, validated against the real Play Store. High ratings coupled with underserved install volume.
+              </p>
+            </section>
+
+            <!-- Visual Telemetry Charts Row (Replacing Plain Numbers) -->
+            <section class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-stretch">
+              <!-- Donut Chart Card (Capture.PNG style) -->
+              <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="md:col-span-6 h-full bg-dark-surface-container border border-dark-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-md">
+                <header class="flex items-center justify-between gap-gutter-sm">
+                  <h2 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Opportunity Breakdown</h2>
+                  <span class="font-mono text-mono-sm text-dark-tertiary" data-design-text-token="mono-sm">3 active scans</span>
+                </header>
+
+                <div class="flex items-center gap-gutter-md">
+                  <!-- Segmented Donut SVG -->
+                  <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                    <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90" aria-hidden="true">
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="14" class="text-dark-surface-container-high"></circle>
+                      <!-- Segment 1: Note Taking (40%) -->
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="14" stroke-dasharray="115.6 289" stroke-dashoffset="0" class="text-dark-primary"></circle>
+                      <!-- Segment 2: Habit Tracker (33%) -->
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="14" stroke-dasharray="95.4 289" stroke-dashoffset="-115.6" class="text-dark-tertiary"></circle>
+                      <!-- Segment 3: Expense (27%) -->
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="14" stroke-dasharray="78 289" stroke-dashoffset="-211" class="text-dark-primary-container"></circle>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                      <span class="font-mono text-title-lg text-dark-on-surface tabular-nums leading-none" data-design-text-token="title-lg">60</span>
+                      <span class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">Indexed</span>
+                    </div>
+                  </div>
+
+                  <!-- Breakdown Legend -->
+                  <div class="flex-1 grid grid-cols-2 gap-x-gutter-sm gap-y-gutter-sm min-w-0">
+                    <div class="flex flex-col min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-dark-primary shrink-0" aria-hidden="true"></span>
+                        <span class="font-body text-body-sm text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="body-sm">Note taking</span>
+                      </div>
+                      <span class="font-mono text-mono-md text-dark-on-surface tabular-nums pl-3.5" data-design-text-token="mono-md">24</span>
+                    </div>
+
+                    <div class="flex flex-col min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-dark-tertiary shrink-0" aria-hidden="true"></span>
+                        <span class="font-body text-body-sm text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="body-sm">Habit tracker</span>
+                      </div>
+                      <span class="font-mono text-mono-md text-dark-on-surface tabular-nums pl-3.5" data-design-text-token="mono-md">20</span>
+                    </div>
+
+                    <div class="flex flex-col min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-dark-primary-container shrink-0" aria-hidden="true"></span>
+                        <span class="font-body text-body-sm text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="body-sm">Expense</span>
+                      </div>
+                      <span class="font-mono text-mono-md text-dark-on-surface tabular-nums pl-3.5" data-design-text-token="mono-md">16</span>
+                    </div>
+
+                    <div class="flex flex-col min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber shrink-0" aria-hidden="true"></span>
+                        <span class="font-body text-body-sm text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="body-sm">Bookmarked</span>
+                      </div>
+                      <span id="kpi-bookmarked" class="font-mono text-mono-md text-amber tabular-nums pl-3.5" data-design-text-token="mono-md">0</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Area Sparkline Card (Capture1.PNG style) -->
+              <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="md:col-span-6 h-full bg-dark-surface-container border border-dark-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+                <header class="flex items-start justify-between gap-gutter-sm">
+                  <div>
+                    <h2 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Signal Momentum</h2>
+                    <div class="flex items-center gap-gutter-sm mt-1">
+                      <span class="font-mono text-mono-lg text-dark-on-surface tabular-nums" data-design-text-token="mono-lg">70/100</span>
+                      <span class="font-mono text-mono-sm text-dark-tertiary tabular-nums whitespace-nowrap" data-design-text-token="mono-sm">+18%</span>
+                    </div>
+                  </div>
+                  <span class="font-mono text-mono-sm text-amber tabular-nums whitespace-nowrap" data-design-text-token="mono-sm">12 watchlist</span>
+                </header>
+
+                <!-- Area Chart SVG -->
+                <div class="w-full h-24 rounded-sm bg-dark-surface-container-low border border-dark-outline-variant overflow-hidden p-2">
+                  <svg viewBox="0 0 320 80" preserveAspectRatio="none" class="w-full h-full" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="momentumGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="currentColor" stop-opacity="0.35"></stop>
+                        <stop offset="100%" stop-color="currentColor" stop-opacity="0.02"></stop>
+                      </linearGradient>
+                    </defs>
+                    <!-- Subtle Grid Lines -->
+                    <line x1="0" y1="20" x2="320" y2="20" stroke="currentColor" stroke-opacity="0.15" class="text-dark-outline-variant"></line>
+                    <line x1="0" y1="45" x2="320" y2="45" stroke="currentColor" stroke-opacity="0.15" class="text-dark-outline-variant"></line>
+                    <!-- Area Fill -->
+                    <path d="M0,68 L40,56 L75,62 L115,38 L155,46 L195,18 L240,12 L280,28 L320,16 L320,80 L0,80 Z" fill="url(#momentumGrad)" class="text-dark-tertiary"></path>
+                    <!-- Stroke Line -->
+                    <path d="M0,68 L40,56 L75,62 L115,38 L155,46 L195,18 L240,12 L280,28 L320,16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-dark-tertiary"></path>
+                    <!-- Peak Node -->
+                    <circle cx="240" cy="12" r="4" fill="currentColor" class="text-dark-primary"></circle>
+                  </svg>
+                </div>
+              </article>
+            </section>
+
+            <!-- Algorithmic Keyword Probe + Media Intake -->
+            <section class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-stretch">
+              <!-- Probe Card -->
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="md:col-span-6 h-full bg-dark-surface-container border border-dark-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-md">
+                  <header class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-[18px] text-dark-primary" aria-hidden="true">radar</span>
+                    <h2 class="font-mono text-mono-sm text-dark-on-surface uppercase tracking-wider" data-design-text-token="mono-sm">Algorithmic Keyword Probe</h2>
+                  </header>
+
+                  <div class="flex flex-col gap-gutter-sm">
+                    <label class="relative flex items-center" data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon">
+                      <span class="sr-only">Search Play Store keyword</span>
+                      <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-dark-on-surface-variant absolute left-3 pointer-events-none">search</span>
+                      <input id="probe-input" type="search" placeholder="e.g. minimalist habit tracker" class="w-full rounded-sm bg-dark-surface-container-low border border-dark-outline-variant pl-10 pr-3 py-2 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-2 focus:ring-dark-primary/20 focus:outline-none">
+                    </label>
+                    <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-sm bg-dark-primary text-dark-on-primary border border-dark-primary hover:bg-dark-primary-container transition-colors duration-state-change">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">travel_explore</span>
+                      <span class="font-label text-label-lg" data-design-text-token="label-lg">Scan Play Store</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-dark-outline-variant">
+                  <span class="font-mono text-mono-sm text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="mono-sm">Recent scans</span>
+                  <div class="flex flex-wrap gap-gutter-xs">
+                    <button type="button" class="recent-chip inline-flex items-center gap-1.5 px-2 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary transition-colors">
+                      <span class="w-1.5 h-1.5 rounded-full bg-dark-tertiary" aria-hidden="true"></span>
+                      <span class="font-label text-label-sm text-dark-on-surface" data-design-text-token="label-sm">habit tracker</span>
+                    </button>
+                    <button type="button" class="recent-chip inline-flex items-center gap-1.5 px-2 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary transition-colors">
+                      <span class="w-1.5 h-1.5 rounded-full bg-dark-tertiary" aria-hidden="true"></span>
+                      <span class="font-label text-label-sm text-dark-on-surface" data-design-text-token="label-sm">note taking</span>
+                    </button>
+                    <button type="button" class="recent-chip inline-flex items-center gap-1.5 px-2 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary transition-colors">
+                      <span class="w-1.5 h-1.5 rounded-full bg-dark-tertiary" aria-hidden="true"></span>
+                      <span class="font-label text-label-sm text-dark-on-surface" data-design-text-token="label-sm">expense tracker</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Start from something you found -->
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="md:col-span-6 h-full bg-dark-surface-container border border-dark-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-sm">
+                  <header class="flex items-center justify-between gap-gutter-sm">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-[18px] text-amber" aria-hidden="true">upload_file</span>
+                      <h2 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Start from a find</h2>
+                    </div>
+                    <div role="tablist" aria-label="Input mode" class="inline-flex rounded-sm bg-dark-surface-container-low border border-dark-outline-variant p-0.5">
+                      <button type="button" role="tab" aria-selected="true" data-tab="media" class="intake-tab px-2 py-0.5 rounded-xs bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm">Media</button>
+                      <button type="button" role="tab" aria-selected="false" data-tab="link" class="intake-tab px-2 py-0.5 rounded-xs text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm">Link</button>
+                      <button type="button" role="tab" aria-selected="false" data-tab="idea" class="intake-tab px-2 py-0.5 rounded-xs text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm">Idea</button>
+                    </div>
+                  </header>
+
+                  <div id="panel-media" class="intake-panel flex items-center gap-gutter-sm p-2.5 rounded-sm bg-dark-surface-container-low border border-dashed border-dark-outline">
+                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:border-dark-primary cursor-pointer shrink-0">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">attach_file</span>
+                      <span class="font-label text-label-sm" data-design-text-token="label-sm">Choose File</span>
+                      <input type="file" class="sr-only">
+                    </label>
+                    <span class="font-body text-body-sm text-dark-on-surface-variant truncate" data-design-text-token="body-sm">Clip or screenshot (max 15 MB)</span>
+                  </div>
+
+                  <div id="panel-link" class="intake-panel" hidden>
+                    <input type="url" placeholder="https://play.google.com/store/apps/..." class="w-full rounded-sm bg-dark-surface-container-low border border-dark-outline-variant px-3 py-2 text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-2 focus:ring-dark-primary/20 focus:outline-none">
+                  </div>
+
+                  <div id="panel-idea" class="intake-panel" hidden>
+                    <input type="text" placeholder="Describe your app idea in one sentence..." class="w-full rounded-sm bg-dark-surface-container-low border border-dark-outline-variant px-3 py-2 text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-2 focus:ring-dark-primary/20 focus:outline-none">
+                  </div>
+
+                  <input type="text" aria-label="One line about it" placeholder="One line about it (optional)..." class="w-full rounded-sm bg-dark-surface-container-low border border-dark-outline-variant px-3 py-2 text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-2 focus:ring-dark-primary/20 focus:outline-none">
+                </div>
+
+                <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-sm bg-dark-primary text-dark-on-primary border border-dark-primary hover:bg-dark-primary-container transition-colors duration-state-change">
+                  <span class="font-label text-label-lg" data-design-text-token="label-lg">Upload and understand</span>
+                </button>
+              </article>
+            </section>
+
+            <!-- Automated Watchlist -->
+            <section id="watchlist" class="bg-dark-surface-container border border-dark-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-wrap items-baseline gap-gutter-md">
+                  <h2 class="font-mono text-mono-sm text-dark-on-surface uppercase tracking-wider" data-design-text-token="mono-sm">Automated Watchlist</h2>
+                  <span class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">Auto-scans daily at 06:51 EAT</span>
+                </div>
+                <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center px-3 py-1.5 rounded-sm bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container transition-colors duration-state-change">
+                  <span class="font-label text-label-md" data-design-text-token="label-md">Save keywords</span>
+                </button>
+              </header>
+
+              <div id="watchlist-chips" class="flex flex-wrap gap-gutter-xs">
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">habit tracker</span>
+                  <button type="button" aria-label="Remove habit tracker" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">to-do list</span>
+                  <button type="button" aria-label="Remove to-do list" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">pomodoro timer</span>
+                  <button type="button" aria-label="Remove pomodoro timer" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">budget tracker</span>
+                  <button type="button" aria-label="Remove budget tracker" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">workout planner</span>
+                  <button type="button" aria-label="Remove workout planner" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">meal planner</span>
+                  <button type="button" aria-label="Remove meal planner" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">sleep tracker</span>
+                  <button type="button" aria-label="Remove sleep tracker" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">meditation</span>
+                  <button type="button" aria-label="Remove meditation" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">note taking</span>
+                  <button type="button" aria-label="Remove note taking" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">water reminder</span>
+                  <button type="button" aria-label="Remove water reminder" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">language learning</span>
+                  <button type="button" aria-label="Remove language learning" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+                <span class="watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface">
+                  <span data-design-text-token="label-sm">expense tracker</span>
+                  <button type="button" aria-label="Remove expense tracker" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>
+                </span>
+              </div>
+
+              <div class="flex gap-gutter-sm">
+                <input id="new-keyword-input" type="text" placeholder="Add a keyword, e.g. plant identifier..." aria-label="Add watchlist keyword" class="flex-1 rounded-sm bg-dark-surface-container-low border border-dark-outline-variant px-3 py-2 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-2 focus:ring-dark-primary/20 focus:outline-none">
+                <button id="add-keyword-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-1 px-gutter-md py-2 rounded-sm bg-dark-surface-container-low text-dark-on-surface border border-dark-outline-variant hover:border-dark-primary transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+                  <span class="font-label text-label-md" data-design-text-token="label-md">Add</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Top Arbitrage Signal Spotlight -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-dark-surface-container border border-dark-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center px-2.5 py-0.5 rounded-xs bg-amber text-dark-on-secondary">
+                    <span class="font-mono text-mono-sm font-bold uppercase" data-design-text-token="mono-sm">Top Arbitrage Signal</span>
+                  </span>
+                  <span class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">Highest scoring opportunity</span>
+                </div>
+                <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">4.45★ / 5,000,000+ installs</span>
+              </header>
+
+              <div class="flex flex-col sm:flex-row sm:items-start gap-gutter-lg">
+                <div class="sm:w-44 shrink-0 p-gutter-md rounded-sm bg-dark-surface-container-low border border-dark-outline-variant flex flex-col gap-gutter-xs">
+                  <span class="font-mono text-mono-sm text-dark-on-surface-variant uppercase" data-design-text-token="mono-sm">Opportunity</span>
+                  <div class="flex items-baseline gap-1">
+                    <span class="font-mono text-mono-lg text-dark-primary tabular-nums" data-design-text-token="mono-lg">70</span>
+                    <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">/ 100</span>
+                  </div>
+                  <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="inline-flex self-start px-2 py-0.5 rounded-xs bg-dark-warning-container text-dark-on-warning-container">
+                    <span class="font-label text-label-sm" data-design-text-token="label-sm">Medium Potential</span>
+                  </span>
+                </div>
+
+                <div class="flex-1 flex flex-col gap-gutter-sm">
+                  <div class="flex items-start justify-between gap-gutter-md">
+                    <div>
+                      <h3 class="font-headline text-headline-md text-dark-on-surface" data-design-text-token="headline-md">Obsidian</h3>
+                      <p class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums mt-0.5" data-design-text-token="mono-sm">
+                        <span class="text-amber">4.45★</span> · 5,000,000+ installs · pkg: md.obsidian · kw: &#34;note taking&#34;
+                      </p>
+                    </div>
+                    <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Bookmark Obsidian" class="inline-flex items-center justify-center w-9 h-9 rounded-sm bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant hover:text-dark-primary hover:border-dark-primary transition-colors duration-state-change">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bookmark_border</span>
+                    </button>
+                  </div>
+
+                  <div class="p-gutter-md rounded-sm bg-dark-surface-container-low border border-dark-outline-variant">
+                    <p class="font-mono text-mono-sm text-dark-on-surface-variant uppercase tracking-wider mb-1" data-design-text-token="mono-sm">Telemetry Audit Synthesis</p>
+                    <p class="font-body text-body-md text-dark-on-surface text-pretty" data-design-text-token="body-md">
+                      Obsidian is rated 4.5★ across 1,408 reviews with 5,000,000+ installs. Wedge for this keyword: 65/100 (a small app already ranks top 5). 6 of 10 top apps monetise via IAP or subscription.
+                    </p>
+                  </div>
+
+                  <footer class="flex items-center justify-between pt-1">
+                    <span class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">Scanned 1d ago</span>
+                    <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-2 rounded-sm bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container transition-colors duration-state-change">
+                      <span class="font-label text-label-lg" data-design-text-token="label-lg">Analyze</span>
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                    </button>
+                  </footer>
+                </div>
+              </div>
+            </article>
+
+            <!-- Ranked Opportunities Table -->
+            <section class="flex flex-col gap-gutter-sm">
+              <div data-component-id="table-interactive" data-component-type="table" data-component-variant="interactive" class="w-full bg-dark-surface-container border border-dark-outline-variant rounded overflow-hidden">
+                <div class="flex flex-col gap-gutter-md p-gutter-md border-b border-dark-outline-variant bg-dark-surface-container-low">
+                  <div class="flex items-center justify-between gap-gutter-md">
+                    <h2 class="font-mono text-mono-sm text-dark-on-surface uppercase tracking-wider" data-design-text-token="mono-sm">Ranked Opportunities</h2>
+                    <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">60 total</span>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                    <div class="flex flex-wrap items-center gap-gutter-sm flex-1">
+                      <label class="relative flex items-center flex-1 min-w-[180px] max-w-xs">
+                        <span class="sr-only">Filter ranked opportunities</span>
+                        <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-dark-on-surface-variant absolute left-3 pointer-events-none">filter_list</span>
+                        <input id="table-filter" type="search" placeholder="Filter ranked opportunities..." class="w-full rounded-sm bg-dark-surface-container border border-dark-outline-variant pl-9 pr-3 py-1.5 text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-dark-primary focus:ring-2 focus:ring-dark-primary/20 focus:outline-none">
+                      </label>
+                      <button id="bookmark-filter-btn" type="button" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-dark-surface-container border border-dark-outline-variant text-label-md text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-primary transition-colors duration-state-change">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">star</span>
+                        <span data-design-text-token="label-md">Bookmarked</span>
+                      </button>
+                    </div>
+
+                    <div class="flex items-center gap-gutter-sm">
+                      <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-dark-surface-container border border-dark-outline-variant text-label-md text-dark-on-surface hover:border-dark-primary transition-colors">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+                        <span data-design-text-token="label-md">Export CSV</span>
+                      </button>
+                      <button id="sort-toggle-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-dark-surface-container border border-dark-outline-variant text-label-md text-dark-on-surface hover:border-dark-primary transition-colors">
+                        <span class="text-dark-on-surface-variant" data-design-text-token="label-md">Sort:</span>
+                        <span id="sort-label" class="text-dark-primary" data-design-text-token="label-md">High → Low</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                  <table class="w-full border-collapse text-left">
+                    <thead class="bg-dark-surface-container-low border-b border-dark-outline-variant">
+                      <tr>
+                        <th scope="col" class="px-3 py-3 w-10"><span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">#</span></th>
+                        <th scope="col" class="px-3 py-3"><span class="font-mono text-mono-sm text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="mono-sm">App &amp; Package</span></th>
+                        <th scope="col" class="px-3 py-3"><span class="font-mono text-mono-sm text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="mono-sm">Rating</span></th>
+                        <th scope="col" aria-sort="descending" class="px-3 py-3"><span class="font-mono text-mono-sm text-dark-primary uppercase tracking-wider" data-design-text-token="mono-sm">Score</span></th>
+                        <th scope="col" class="px-3 py-3"><span class="font-mono text-mono-sm text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="mono-sm">Tier</span></th>
+                        <th scope="col" class="px-3 py-3 text-right"><span class="sr-only">Actions</span></th>
+                      </tr>
+                    </thead>
+                    <tbody id="opportunities-tbody" class="divide-y divide-dark-outline-variant">
+                      <tr data-name="Google Keep - Notes and lists" data-score="70" data-bookmarked="false" class="hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                        <td class="px-3 py-3 font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">02</td>
+                        <td class="px-3 py-3">
+                          <div class="flex flex-col">
+                            <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Google Keep - Notes and lists</span>
+                            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">com.google.android.keep</span>
+                          </div>
+                        </td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-amber tabular-nums whitespace-nowrap" data-design-text-token="mono-md">4.78★</td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-dark-primary tabular-nums whitespace-nowrap" data-design-text-token="mono-md">70/100</td>
+                        <td class="px-3 py-3"><span class="inline-flex px-2 py-0.5 rounded-xs bg-dark-warning-container text-dark-on-warning-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Medium Potential</span></td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap">
+                          <button type="button" aria-label="Bookmark Google Keep" class="row-bookmark inline-flex items-center justify-center w-7 h-7 rounded-sm text-dark-on-surface-variant hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">star</span></button>
+                          <button type="button" aria-label="Inspect Google Keep" class="inline-flex items-center justify-center w-7 h-7 rounded-sm text-amber hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></button>
+                        </td>
+                      </tr>
+                      <tr data-name="Microsoft OneNote: Save Notes" data-score="70" data-bookmarked="false" class="hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                        <td class="px-3 py-3 font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">03</td>
+                        <td class="px-3 py-3">
+                          <div class="flex flex-col">
+                            <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Microsoft OneNote: Save Notes</span>
+                            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">com.microsoft.office.onenote</span>
+                          </div>
+                        </td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-amber tabular-nums whitespace-nowrap" data-design-text-token="mono-md">4.54★</td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-dark-primary tabular-nums whitespace-nowrap" data-design-text-token="mono-md">70/100</td>
+                        <td class="px-3 py-3"><span class="inline-flex px-2 py-0.5 rounded-xs bg-dark-warning-container text-dark-on-warning-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Medium Potential</span></td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap">
+                          <button type="button" aria-label="Bookmark Microsoft OneNote" class="row-bookmark inline-flex items-center justify-center w-7 h-7 rounded-sm text-dark-on-surface-variant hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">star</span></button>
+                          <button type="button" aria-label="Inspect Microsoft OneNote" class="inline-flex items-center justify-center w-7 h-7 rounded-sm text-amber hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></button>
+                        </td>
+                      </tr>
+                      <tr data-name="MyScript Notes: AI Note Taking" data-score="70" data-bookmarked="false" class="hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                        <td class="px-3 py-3 font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">04</td>
+                        <td class="px-3 py-3">
+                          <div class="flex flex-col">
+                            <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">MyScript Notes: AI Note Taking</span>
+                            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">com.myscript.nebo</span>
+                          </div>
+                        </td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-amber tabular-nums whitespace-nowrap" data-design-text-token="mono-md">4.65★</td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-dark-primary tabular-nums whitespace-nowrap" data-design-text-token="mono-md">70/100</td>
+                        <td class="px-3 py-3"><span class="inline-flex px-2 py-0.5 rounded-xs bg-dark-warning-container text-dark-on-warning-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Medium Potential</span></td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap">
+                          <button type="button" aria-label="Bookmark MyScript Notes" class="row-bookmark inline-flex items-center justify-center w-7 h-7 rounded-sm text-dark-on-surface-variant hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">star</span></button>
+                          <button type="button" aria-label="Inspect MyScript Notes" class="inline-flex items-center justify-center w-7 h-7 rounded-sm text-amber hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></button>
+                        </td>
+                      </tr>
+                      <tr data-name="Notion: AI Workspace" data-score="70" data-bookmarked="false" class="hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                        <td class="px-3 py-3 font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11</td>
+                        <td class="px-3 py-3">
+                          <div class="flex flex-col">
+                            <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Notion: AI Workspace</span>
+                            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">notion.id</span>
+                          </div>
+                        </td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-amber tabular-nums whitespace-nowrap" data-design-text-token="mono-md">4.62★</td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-dark-primary tabular-nums whitespace-nowrap" data-design-text-token="mono-md">70/100</td>
+                        <td class="px-3 py-3"><span class="inline-flex px-2 py-0.5 rounded-xs bg-dark-warning-container text-dark-on-warning-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Medium Potential</span></td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap">
+                          <button type="button" aria-label="Bookmark Notion" class="row-bookmark inline-flex items-center justify-center w-7 h-7 rounded-sm text-dark-on-surface-variant hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">star</span></button>
+                          <button type="button" aria-label="Inspect Notion" class="inline-flex items-center justify-center w-7 h-7 rounded-sm text-amber hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></button>
+                        </td>
+                      </tr>
+                      <tr data-name="Jnotes: AI Note-taking &amp; PDF" data-score="67" data-bookmarked="false" class="hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                        <td class="px-3 py-3 font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">19</td>
+                        <td class="px-3 py-3">
+                          <div class="flex flex-col">
+                            <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Jnotes: AI Note-taking &amp; PDF</span>
+                            <span class="font-mono text-mono-sm text-dark-on-surface-variant max-w-[190px] truncate" data-design-text-token="mono-sm">com.jideos.jnotes.overseas.google</span>
+                          </div>
+                        </td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-amber tabular-nums whitespace-nowrap" data-design-text-token="mono-md">4.33★</td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-dark-primary tabular-nums whitespace-nowrap" data-design-text-token="mono-md">67/100</td>
+                        <td class="px-3 py-3"><span class="inline-flex px-2 py-0.5 rounded-xs bg-dark-warning-container text-dark-on-warning-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Medium Potential</span></td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap">
+                          <button type="button" aria-label="Bookmark Jnotes" class="row-bookmark inline-flex items-center justify-center w-7 h-7 rounded-sm text-dark-on-surface-variant hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">star</span></button>
+                          <button type="button" aria-label="Inspect Jnotes" class="inline-flex items-center justify-center w-7 h-7 rounded-sm text-amber hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></button>
+                        </td>
+                      </tr>
+                      <tr data-name="Money Tracker-Expense &amp; Budget" data-score="67" data-bookmarked="false" class="hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                        <td class="px-3 py-3 font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">20</td>
+                        <td class="px-3 py-3">
+                          <div class="flex flex-col">
+                            <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Money Tracker-Expense &amp; Budget</span>
+                            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">com.freeman.moneymanager</span>
+                          </div>
+                        </td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-amber tabular-nums whitespace-nowrap" data-design-text-token="mono-md">4.81★</td>
+                        <td class="px-3 py-3 font-mono text-mono-md text-dark-primary tabular-nums whitespace-nowrap" data-design-text-token="mono-md">67/100</td>
+                        <td class="px-3 py-3"><span class="inline-flex px-2 py-0.5 rounded-xs bg-dark-warning-container text-dark-on-warning-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Medium Potential</span></td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap">
+                          <button type="button" aria-label="Bookmark Money Tracker" class="row-bookmark inline-flex items-center justify-center w-7 h-7 rounded-sm text-dark-on-surface-variant hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">star</span></button>
+                          <button type="button" aria-label="Inspect Money Tracker" class="inline-flex items-center justify-center w-7 h-7 rounded-sm text-amber hover:text-dark-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="flex items-center justify-between px-gutter-md py-3 border-t border-dark-outline-variant bg-dark-surface-container-low">
+                  <span class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">Page 1 of 3 · Showing 1–6 of 60 opportunities</span>
+                  <div class="flex items-center gap-gutter-sm">
+                    <button type="button" disabled class="px-2.5 py-1 rounded-sm border border-dark-outline-variant text-label-md text-dark-on-surface-variant opacity-50 cursor-not-allowed">Prev</button>
+                    <button type="button" class="px-2.5 py-1 rounded-sm border border-dark-outline-variant bg-dark-surface-container text-label-md text-dark-on-surface hover:border-dark-primary transition-colors">Next</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right 4 Columns: Idea Radar Feed -->
+          <aside class="xl:col-span-4 bg-dark-surface-container border border-dark-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" class="inline-block w-2.5 h-2.5 rounded-full bg-amber" aria-hidden="true"></span>
+                <h2 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Idea Radar</h2>
+                <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center px-2 py-0.5 rounded-xs bg-dark-primary/10 text-dark-primary border border-dark-primary/30">
+                  <span class="font-label text-label-sm" data-design-text-token="label-sm">Live</span>
+                </span>
+              </div>
+              <button type="button" aria-label="Refresh radar feed" class="inline-flex items-center justify-center w-8 h-8 rounded-sm text-dark-on-surface-variant hover:text-dark-primary hover:bg-dark-surface-container-low transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+              </button>
+            </header>
+
+            <p class="font-body text-body-sm text-dark-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Realtime community discussions signaling unmet user demand. Click any item to inspect analysis.
+            </p>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <a href="#inspect-frostbyte" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block p-gutter-md rounded-sm bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary transition-colors duration-state-change">
+                <div class="flex items-center justify-between gap-gutter-sm mb-1">
+                  <span class="font-mono text-mono-sm text-dark-on-surface-variant px-1.5 py-0.5 rounded-xs bg-dark-surface-container border border-dark-outline-variant" data-design-text-token="mono-sm">HN</span>
+                  <span class="font-mono text-mono-sm text-amber tabular-nums" data-design-text-token="mono-sm">57 pts</span>
+                </div>
+                <h3 class="font-body text-body-md text-dark-on-surface text-pretty" data-design-text-token="body-md">
+                  Show HN: Frostbyte – A lightweight Linear alternative for you and Claude Code
+                </h3>
+                <p class="font-body text-body-sm text-dark-on-surface-variant mt-1" data-design-text-token="body-sm">2h ago · Tap to analyze</p>
+              </a>
+
+              <a href="#inspect-merrai" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block p-gutter-md rounded-sm bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary transition-colors duration-state-change">
+                <div class="flex items-center justify-between gap-gutter-sm mb-1">
+                  <span class="font-mono text-mono-sm text-dark-on-surface-variant px-1.5 py-0.5 rounded-xs bg-dark-surface-container border border-dark-outline-variant" data-design-text-token="mono-sm">HN</span>
+                  <span class="font-mono text-mono-sm text-amber tabular-nums" data-design-text-token="mono-sm">18 pts</span>
+                </div>
+                <h3 class="font-body text-body-md text-dark-on-surface text-pretty" data-design-text-token="body-md">
+                  Show HN: Merrai – A General Interface for AI with Interoperable Context
+                </h3>
+                <p class="font-body text-body-sm text-dark-on-surface-variant mt-1" data-design-text-token="body-sm">2h ago · Tap to analyze</p>
+              </a>
+
+              <a href="#inspect-agum" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block p-gutter-md rounded-sm bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary transition-colors duration-state-change">
+                <div class="flex items-center justify-between gap-gutter-sm mb-1">
+                  <span class="font-mono text-mono-sm text-dark-on-surface-variant px-1.5 py-0.5 rounded-xs bg-dark-surface-container border border-dark-outline-variant" data-design-text-token="mono-sm">HN</span>
+                  <span class="font-mono text-mono-sm text-amber tabular-nums" data-design-text-token="mono-sm">4 pts</span>
+                </div>
+                <h3 class="font-body text-body-md text-dark-on-surface text-pretty" data-design-text-token="body-md">
+                  Show HN: Agum – A Good User Messenger
+                </h3>
+                <p class="font-body text-body-sm text-dark-on-surface-variant mt-1" data-design-text-token="body-sm">2h ago · Tap to analyze</p>
+              </a>
+
+              <a href="#inspect-context" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block p-gutter-md rounded-sm bg-dark-surface-container-low border border-dark-outline-variant hover:border-dark-primary transition-colors duration-state-change">
+                <div class="flex items-center justify-between gap-gutter-sm mb-1">
+                  <span class="font-mono text-mono-sm text-dark-on-surface-variant px-1.5 py-0.5 rounded-xs bg-dark-surface-container border border-dark-outline-variant" data-design-text-token="mono-sm">HN</span>
+                  <span class="font-mono text-mono-sm text-amber tabular-nums" data-design-text-token="mono-sm">4 pts</span>
+                </div>
+                <h3 class="font-body text-body-md text-dark-on-surface text-pretty" data-design-text-token="body-md">
+                  Show HN: I&#39;ve built a shared startup context for all Agents
+                </h3>
+                <p class="font-body text-body-sm text-dark-on-surface-variant mt-1" data-design-text-token="body-sm">2h ago · Tap to analyze</p>
+              </a>
+            </div>
+
+            <button type="button" class="w-full py-2 rounded-sm border border-dark-outline-variant text-center font-label text-label-md text-amber hover:border-amber hover:bg-dark-surface-container-low transition-colors duration-state-change">
+              Show all 30 ideas
+            </button>
+          </aside>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('.intake-tab');
+      var panels = {
+        media: document.getElementById('panel-media'),
+        link: document.getElementById('panel-link'),
+        idea: document.getElementById('panel-idea')
+      };
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var target = tab.getAttribute('data-tab');
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+            t.className = active
+              ? 'intake-tab px-2 py-0.5 rounded-xs bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm'
+              : 'intake-tab px-2 py-0.5 rounded-xs text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm';
+          });
+          Object.keys(panels).forEach(function (k) {
+            if (panels[k]) panels[k].hidden = (k !== target);
+          });
+        });
+      });
+
+      var probeInput = document.getElementById('probe-input');
+      document.querySelectorAll('.recent-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var label = chip.querySelector('[data-design-text-token="label-sm"]');
+          if (probeInput && label) {
+            probeInput.value = label.textContent.trim();
+            probeInput.focus();
+          }
+        });
+      });
+
+      var watchlistContainer = document.getElementById('watchlist-chips');
+      var navWatchlistCount = document.getElementById('nav-watchlist-count');
+      function updateWatchlistCount() {
+        if (navWatchlistCount && watchlistContainer) {
+          navWatchlistCount.textContent = String(watchlistContainer.querySelectorAll('.watchlist-chip').length);
+        }
+      }
+      if (watchlistContainer) {
+        watchlistContainer.addEventListener('click', function (e) {
+          var btn = e.target.closest('.remove-chip');
+          if (btn) {
+            var chip = btn.closest('.watchlist-chip');
+            if (chip) chip.remove();
+            updateWatchlistCount();
+          }
+        });
+      }
+      var addKeywordBtn = document.getElementById('add-keyword-btn');
+      var newKeywordInput = document.getElementById('new-keyword-input');
+      if (addKeywordBtn && newKeywordInput && watchlistContainer) {
+        addKeywordBtn.addEventListener('click', function () {
+          var val = newKeywordInput.value.trim();
+          if (!val) return;
+          var span = document.createElement('span');
+          span.className = 'watchlist-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-dark-surface-container-low border border-dark-outline-variant text-label-sm text-dark-on-surface';
+          span.innerHTML = '<span data-design-text-token="label-sm"></span><button type="button" class="remove-chip text-dark-on-surface-variant hover:text-amber transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></button>';
+          span.querySelector('[data-design-text-token="label-sm"]').textContent = val;
+          span.querySelector('button').setAttribute('aria-label', 'Remove ' + val);
+          watchlistContainer.appendChild(span);
+          newKeywordInput.value = '';
+          updateWatchlistCount();
+        });
+      }
+
+      var tbody = document.getElementById('opportunities-tbody');
+      var filterInput = document.getElementById('table-filter');
+      var bookmarkFilterBtn = document.getElementById('bookmark-filter-btn');
+      var sortToggleBtn = document.getElementById('sort-toggle-btn');
+      var sortLabel = document.getElementById('sort-label');
+      var kpiBookmarked = document.getElementById('kpi-bookmarked');
+      var onlyBookmarked = false;
+      var sortDesc = true;
+
+      function applyTableFilters() {
+        if (!tbody) return;
+        var q = (filterInput ? filterInput.value : '').toLowerCase().trim();
+        var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+        rows.sort(function (a, b) {
+          var sa = Number(a.getAttribute('data-score') || 0);
+          var sb = Number(b.getAttribute('data-score') || 0);
+          return sortDesc ? (sb - sa) : (sa - sb);
+        });
+        rows.forEach(function (row) {
+          tbody.appendChild(row);
+          var name = (row.getAttribute('data-name') || '').toLowerCase();
+          var isBm = row.getAttribute('data-bookmarked') === 'true';
+          row.hidden = !((!q || name.indexOf(q) !== -1) && (!onlyBookmarked || isBm));
+        });
+      }
+
+      if (tbody) {
+        tbody.addEventListener('click', function (e) {
+          var btn = e.target.closest('.row-bookmark');
+          if (!btn) return;
+          var row = btn.closest('tr');
+          if (!row) return;
+          var next = row.getAttribute('data-bookmarked') !== 'true';
+          row.setAttribute('data-bookmarked', next ? 'true' : 'false');
+          btn.className = next
+            ? 'row-bookmark inline-flex items-center justify-center w-8 h-8 rounded-sm text-dark-primary'
+            : 'row-bookmark inline-flex items-center justify-center w-8 h-8 rounded-sm text-dark-on-surface-variant hover:text-dark-primary';
+          if (kpiBookmarked) {
+            kpiBookmarked.textContent = String(tbody.querySelectorAll('tr[data-bookmarked="true"]').length);
+          }
+          applyTableFilters();
+        });
+      }
+      if (filterInput) filterInput.addEventListener('input', applyTableFilters);
+      if (bookmarkFilterBtn) {
+        bookmarkFilterBtn.addEventListener('click', function () {
+          onlyBookmarked = !onlyBookmarked;
+          bookmarkFilterBtn.setAttribute('aria-pressed', onlyBookmarked ? 'true' : 'false');
+          bookmarkFilterBtn.classList.toggle('border-dark-primary', onlyBookmarked);
+          bookmarkFilterBtn.classList.toggle('text-dark-primary', onlyBookmarked);
+          applyTableFilters();
+        });
+      }
+      if (sortToggleBtn && sortLabel) {
+        sortToggleBtn.addEventListener('click', function () {
+          sortDesc = !sortDesc;
+          sortLabel.textContent = sortDesc ? 'High → Low' : 'Low → High';
+          applyTableFilters();
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

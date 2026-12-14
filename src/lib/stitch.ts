@@ -1,0 +1,384 @@
+import { createHash } from "crypto";
+import { Stitch, StitchToolClient } from "@google/stitch-sdk";
+import { prisma } from "@/lib/db";
+import { decryptValue, encryptValue, getSetting } from "@/lib/settings";
+import { inlineHtmlAssets, trimHtmlForStorage } from "@/lib/design-worker";
+
+/**
+ * The Stitch "hand": server-side generation via Google's official Stitch
+ * SDK (@google/stitch-sdk). Auth is an API key — the user's own key
+ * (stored encrypted on their UserAiConfig) wins, otherwise the app-level
+ * STITCH_API_KEY setting. This is deliberately NOT browser automation:
+ * no Google web session is borrowed or stored.
+ */
+
+export class StitchNotConnectedError extends Error {
+  readonly needsKey = true;
+  constructor() {
+    super("Stitch is not connected. Add a Stitch API key first.");
+  }
+}
+
+/** The effective Stitch API key for a user: own key, else app-level. */
+export async function getStitchKey(userId: string): Promise<string | null> {
+  const row = await prisma.userAiConfig
+    .findUnique({ where: { userId }, select: { stitchKeyEnc: true } })
+    .catch(() => null);
+  if (row?.stitchKeyEnc) {
+    try {
+      const key = await decryptValue(row.stitchKeyEnc);
+      if (key) return key;
+    } catch {
+      /* fall through to the shared key */
+    }
+  }
+  return getSetting("STITCH_API_KEY");
+}
+
+export type StitchStatus = {
+  connected: boolean;
+  source: "yours" | "shared" | null;
+};
+
+/** Detection for the UI: is the hand connected, and with whose key? */
+export async function stitchStatus(userId: string): Promise<StitchStatus> {
+  const row = await prisma.userAiConfig
+    .findUnique({ where: { userId }, select: { stitchKeyEnc: true } })
+    .catch(() => null);
+  if (row?.stitchKeyEnc) return { connected: true, source: "yours" };
+  const shared = await getSetting("STITCH_API_KEY");
+  return shared ? { connected: true, source: "shared" } : { connected: false, source: null };
+}
+
+export async function saveStitchKey(userId: string, plainKey: string): Promise<void> {
+  const enc = await encryptValue(plainKey.trim());
+  await prisma.userAiConfig.upsert({
+    where: { userId },
+    create: { userId, stitchKeyEnc: enc },
+    update: { stitchKeyEnc: enc },
+  });
+}
+
+export async function removeStitchKey(userId: string): Promise<void> {
+  await prisma.userAiConfig
+    .update({ where: { userId }, data: { stitchKeyEnc: null } })
+    .catch(() => {});
+}
+
+/**
+ * Auth probe: list_projects is an authenticated call (listTools answers
+ * without a valid key, which let a fake key pass once — verified live).
+ * Any error result counts as not connected.
+ */
+export async function testStitchKey(apiKey: string): Promise<boolean> {
+  const client = new StitchToolClient({ apiKey: apiKey.trim(), timeout: 15_000 });
+  try {
+    const result = (await client.callTool("list_projects", {})) as {
+      success?: boolean;
+      isError?: boolean;
+      error?: unknown;
+    };
+    if (result?.isError || result?.success === false || result?.error) return false;
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
+export type GeneratedScreen = { filename: string; html: string };
+
+/**
+ * Idempotency key for one prompt generation: the same prompt text +
+ * device type always maps to the same key, so re-clicking "Send to
+ * Stitch" after a success returns the already-imported screens instead
+ * of generating (and paying for) a duplicate design.
+ */
+/**
+ * Stable generation key.
+ *
+ * Keyed by the PROMPT RECORD, not the prompt text. The old text-based key
+ * meant every edit — including a "send fixes" addendum — looked like a brand
+ * new design, so each click generated another build. Now one prompt has one
+ * key per revision: the base run, then each fix set, and repeating the same
+ * fix set is deduped instead of generating again.
+ *
+ * @param promptId  StitchPrompt.id — the stable per-prompt identifier
+ * @param revision  "" for the base prompt, else the fix text (hashed)
+ */
+export function generationKeyFor(promptId: string, deviceType: string, revision = ""): string {
+  return createHash("sha256")
+    .update(`${promptId}:${deviceType}:${revision}`)
+    .digest("hex");
+}
+
+function screenTitle(screen: { data?: unknown }, html: string, i: number): string {
+  const data = (screen.data ?? {}) as { title?: unknown; name?: unknown };
+  const fromData = typeof data.title === "string" ? data.title : typeof data.name === "string" ? data.name : "";
+  const fromHtml = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() ?? "";
+  const raw = (fromData || fromHtml || `screen-${i + 1}`).trim();
+  const slug = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return `${slug || `screen-${i + 1}`}.html`;
+}
+
+/** Download every screen's HTML from an SDK project handle. */
+async function downloadScreens(
+  screens: Array<{ data?: unknown; getHtml: () => Promise<string> }>,
+  indexOffset = 0,
+  apiKey?: string
+): Promise<GeneratedScreen[]> {
+  const out: GeneratedScreen[] = [];
+  let downloadBlocked = false;
+  for (let i = 0; i < screens.length; i++) {
+    const screen = screens[i];
+    try {
+      const html = await screen.getHtml();
+      if (!html?.trim()) continue;
+      // Known upstream behavior: API-key clients get redirected to the
+      // Google sign-in page instead of the screen HTML.
+      if (html.includes("accounts.google.com") || /<title[^>]*>\s*Sign in/i.test(html)) {
+        downloadBlocked = true;
+        continue;
+      }
+      out.push({
+        filename: screenTitle(screen, html, indexOffset + i),
+        // getHtml() returns a download URL; the worker fetches it with the
+        // API key and inlines the assets into one self-contained document.
+        html: await inlineHtmlAssets(html, apiKey),
+      });
+    } catch (err) {
+      console.warn("[stitch] screen html fetch failed:", err);
+    }
+  }
+  if (out.length === 0) {
+    if (downloadBlocked) throw new Error("STITCH_DOWNLOAD_BLOCKED");
+    throw new Error("Stitch generated no screens with readable HTML. Try Regenerate.");
+  }
+  return out;
+}
+
+/**
+ * Generate a full design in Stitch from the locked prompt and return every
+ * screen's HTML. The project is created in the key owner's Stitch account,
+ * so the user can also open and customize it there afterwards.
+ * `onProjectCreated` fires the moment the Stitch project exists, so the
+ * caller can persist its ID even if this request later times out.
+ */
+export async function generateWithStitch(
+  userId: string,
+  args: {
+    title: string;
+    promptText: string;
+    deviceType: "MOBILE" | "DESKTOP";
+    /**
+     * Reuse this Stitch project instead of creating one. That is what makes
+     * "send fixes" a revision of the same design rather than another build:
+     * the prompt is applied inside the project the first run created.
+     */
+    stitchProjectId?: string | null;
+    onProjectCreated?: (stitchProjectId: string) => void | Promise<void>;
+  }
+): Promise<{ stitchProjectId: string; screens: GeneratedScreen[] }> {
+  const apiKey = await getStitchKey(userId);
+  if (!apiKey) throw new StitchNotConnectedError();
+
+  // Generation routinely takes 2-4 minutes; the route allows 300s.
+  const client = new StitchToolClient({ apiKey, timeout: 285_000 });
+
+  // SDK screen: `downloadScreens` turns these into GeneratedScreen rows.
+  type StitchScreen = { data?: unknown; getHtml: () => Promise<string> };
+
+  const runOn = async (
+    project: {
+      generate: (text: string, device: string) => Promise<unknown>;
+      screens: () => Promise<StitchScreen[]>;
+    },
+    stitchProjectId: string
+  ): Promise<StitchScreen[]> => {
+    let screens: StitchScreen[] = [];
+    try {
+      const first = (await project.generate(args.promptText, args.deviceType)) as StitchScreen;
+      try {
+        screens = await project.screens();
+      } catch {
+        screens = [];
+      }
+      if (screens.length === 0) screens = [first];
+    } catch (genErr) {
+      // A timeout here does NOT mean Stitch failed: generation often
+      // completes server-side after our client gives up (verified live —
+      // screens visible in Stitch, app got MCP -32001). Recover by
+      // listing the project's screens on a fresh client and importing
+      // whatever exists.
+      console.warn("[stitch] generate call failed, trying recovery list:", genErr);
+      const recoveryClient = new StitchToolClient({ apiKey, timeout: 60_000 });
+      const recovery = new Stitch(recoveryClient);
+      const listed = (await recovery
+        .project(stitchProjectId)
+        .screens()
+        .catch(() => [])
+        .finally(() => recoveryClient.close().catch(() => {}))) as StitchScreen[];
+      if (listed.length === 0) throw genErr;
+      screens = listed;
+    }
+    return screens;
+  };
+
+  try {
+    const sdk = new Stitch(client);
+
+    // Revision path: apply the prompt inside the project this prompt already
+    // owns. If that project is gone, fall through and make a new one.
+    if (args.stitchProjectId) {
+      try {
+        const screens = await runOn(sdk.project(args.stitchProjectId) as never, args.stitchProjectId);
+        return { stitchProjectId: args.stitchProjectId, screens: await downloadScreens(screens, 0, apiKey) };
+      } catch (err) {
+        console.warn("[stitch] revision on the existing project failed, creating a new one:", err);
+      }
+    }
+
+    const project = await sdk.createProject(args.title);
+    const stitchProjectId = project.projectId;
+    await Promise.resolve(args.onProjectCreated?.(stitchProjectId)).catch(() => {});
+    const screens = await runOn(project as never, stitchProjectId);
+    return { stitchProjectId, screens: await downloadScreens(screens, 0, apiKey) };
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
+/**
+ * Import screens from an EXISTING Stitch project (e.g. generated manually
+ * in the Stitch tab) without regenerating anything.
+ */
+export async function listProjectScreens(
+  userId: string,
+  stitchProjectId: string
+): Promise<GeneratedScreen[]> {
+  const apiKey = await getStitchKey(userId);
+  if (!apiKey) throw new StitchNotConnectedError();
+  const client = new StitchToolClient({ apiKey, timeout: 120_000 });
+  try {
+    const sdk = new Stitch(client);
+    const screens = await sdk.project(stitchProjectId).screens();
+    if (screens.length === 0) {
+      throw new Error("That Stitch project has no screens yet — generate the design there first, then import.");
+    }
+    return await downloadScreens(screens, 0, apiKey);
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
+/**
+ * Import missing screens from a Stitch project into the app project —
+ * the shared core of link-import and stored-ID sync. The existing
+ * filenames are read FIRST and only new screens are downloaded, so a
+ * no-op sync costs one list call, not N asset downloads. Re-running is
+ * always safe and never duplicates.
+ */
+export async function importScreensFromStitch(
+  userId: string,
+  appProjectId: string,
+  stitchProjectId: string,
+  opts: { force?: boolean } = {}
+): Promise<{
+  batchId: string;
+  created: Array<{ id: string; filename: string }>;
+  skipped: number;
+  totalChars: number;
+}> {
+  const apiKey = await getStitchKey(userId);
+  if (!apiKey) throw new StitchNotConnectedError();
+
+  const client = new StitchToolClient({ apiKey, timeout: 120_000 });
+  try {
+    const sdk = new Stitch(client);
+    const screens = await sdk.project(stitchProjectId).screens();
+    if (screens.length === 0) {
+      throw new Error("That Stitch project has no screens yet — generate the design there first, then import.");
+    }
+
+    // Filenames are derived from the screen's title, which Stitch returns
+    // in the list response — no HTML download needed to know the name.
+    // Keep original indices so a generated "screen-3.html" name does not
+    // shift when earlier screens are skipped.
+    const existingRows = await prisma.upload.findMany({
+      where: { projectId: appProjectId, type: "html" },
+      select: { id: true, filename: true, content: true },
+    });
+    const have = new Set(existingRows.map((u) => u.filename));
+    // Rows stored by the old 60k/2MB slice have no body — heal them.
+    // `force` (manual Sync) re-downloads every screen so worker fixes
+    // (fonts, assets) reach rows imported earlier.
+    const broken = new Set(
+      existingRows
+        .filter(
+          (u) =>
+            opts.force ||
+            (u.content ?? "").includes("<!--truncated-->") ||
+            (u.content ?? "").includes('data:font')
+        )
+        .map((u) => u.filename)
+    );
+    const brokenIds = new Map(
+      existingRows.filter((u) => broken.has(u.filename)).map((u) => [u.filename, u.id])
+    );
+
+    const pending = screens
+      .map((s, i) => ({ s, i }))
+      .filter(({ s, i }) => {
+        const guess = screenTitle(s, "", i);
+        const hasTitle = !!guess && guess !== `screen-${i + 1}.html`;
+        if (!hasTitle) return true;
+        return !have.has(guess) || broken.has(guess);
+      });
+
+    const batchId = `stitch-${stitchProjectId}`;
+    const created: Array<{ id: string; filename: string }> = [];
+    let totalChars = 0;
+    if (pending.length > 0) {
+      const downloaded: GeneratedScreen[] = [];
+      for (const { s, i } of pending) {
+        const out = await downloadScreens([s as never], i, apiKey);
+        downloaded.push(...out);
+      }
+      totalChars = downloaded.reduce((n, s) => n + s.html.length, 0);
+      for (const s of downloaded) {
+        const existingId = brokenIds.get(s.filename);
+        const content = trimHtmlForStorage(s.html, 2_000_000);
+        if (existingId) {
+          await prisma.upload.update({ where: { id: existingId }, data: { content } });
+          continue;
+        }
+        if (have.has(s.filename)) continue;
+        const row = await prisma.upload.create({
+          data: {
+            projectId: appProjectId,
+            type: "html",
+            filename: s.filename,
+            path: `uploads/${appProjectId}/${s.filename}`,
+            content,
+            batchId,
+          },
+          select: { id: true, filename: true },
+        });
+        created.push(row);
+      }
+    }
+    return {
+      batchId,
+      created,
+      skipped: screens.length - created.length,
+      totalChars,
+    };
+  } finally {
+    await client.close().catch(() => {});
+  }
+}

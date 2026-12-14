@@ -112,7 +112,7 @@ export default function DecisionsPanel({
     <div className="card-paper p-5">
       <div className="mb-1 flex items-center justify-between gap-2">
         <h2 className="label-caps text-muted-foreground">
-          02 // Locked Decisions
+          Locked decisions
         </h2>
         <span className="pill border border-score-high/30 bg-score-high/10 text-score-high">
           {lockedCount}/{TECH_DECISION_DEFS.length} locked

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { Card, Expander, LoadingState } from "@/components/ui";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 type SettingStatus = {
   key: string;
@@ -45,7 +46,7 @@ function UsageCard() {
       <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
         <span className="label-caps text-muted-foreground">AI Usage Telemetry</span>
         <span className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-score-high" />
+          <span className="h-1.5 w-1.5 rounded-full bg-score-high" />
           <span className="label-caps text-score-high">Live</span>
         </span>
       </div>
@@ -59,7 +60,7 @@ function UsageCard() {
           </span>
         </p>
         <p className="label-caps mt-2 text-muted-foreground">
-          AI calls used · last 24 hours
+          AI calls used in the last 24 hours
         </p>
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted">
           <div
@@ -68,7 +69,7 @@ function UsageCard() {
           />
         </div>
         <p className="mt-2 font-mono text-xs text-muted-foreground">
-          {pct}% used · {left} calls remaining
+          {pct}% used, {left} calls remaining
         </p>
       </div>
     </Card>
@@ -136,10 +137,14 @@ function AdminPasswordReset() {
       </p>
       <div className="mt-4 grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="label-caps mb-1.5 block text-muted-foreground">
+          <label
+            htmlFor="admin-reset-user"
+            className="label-caps mb-1.5 block text-muted-foreground"
+          >
             Select user
           </label>
           <select
+            id="admin-reset-user"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="input-paper min-h-[44px] flex-1"
@@ -153,12 +158,17 @@ function AdminPasswordReset() {
           </select>
         </div>
         <div>
-          <label className="label-caps mb-1.5 block text-muted-foreground">
+          <label
+            htmlFor="admin-reset-password"
+            className="label-caps mb-1.5 block text-muted-foreground"
+          >
             New password
           </label>
           <div className="relative flex-1">
             <input
+              id="admin-reset-password"
               type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="New password (min 10 chars)"
@@ -182,7 +192,11 @@ function AdminPasswordReset() {
           {saving ? "Resetting…" : "Reset"}
         </button>
       </div>
-      {status && <p className="mt-3 text-sm text-muted-foreground">{status}</p>}
+      {status && (
+        <p className="mt-3 text-sm text-muted-foreground" role="status">
+          {status}
+        </p>
+      )}
     </Card>
   );
 }
@@ -233,11 +247,16 @@ function EmailTest() {
       </p>
       <div className="mt-4 flex flex-1 flex-col gap-3 sm:flex-row">
         <div className="flex-1">
-          <label className="label-caps mb-1.5 block text-muted-foreground">
+          <label
+            htmlFor="email-test-to"
+            className="label-caps mb-1.5 block text-muted-foreground"
+          >
             Recipient
           </label>
           <input
+            id="email-test-to"
             type="email"
+            autoComplete="email"
             value={to}
             onChange={(e) => setTo(e.target.value)}
             placeholder="you@example.com"
@@ -250,13 +269,18 @@ function EmailTest() {
           </button>
         </div>
       </div>
-      {status && <p className="mt-3 text-sm text-muted-foreground">{status}</p>}
+      {status && (
+        <p className="mt-3 text-sm text-muted-foreground" role="status">
+          {status}
+        </p>
+      )}
     </Card>
   );
 }
 
 export default function SettingsPage() {
   const router = useRouter();
+  usePageTitle("Settings");
   const [settings, setSettings] = useState<SettingStatus[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [show, setShow] = useState<Record<string, boolean>>({});
@@ -264,6 +288,9 @@ export default function SettingsPage() {
   const [deleteKey, setDeleteKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(
+    null
+  );
 
   const load = useCallback(async () => {
     try {
@@ -293,6 +320,7 @@ export default function SettingsPage() {
 
   async function save(key: string, explicit?: string) {
     setSaving(key);
+    setNotice(null);
     try {
       const res = await apiFetch("/api/settings", {
         method: "POST",
@@ -303,8 +331,12 @@ export default function SettingsPage() {
       if (!res.ok) throw new Error(data.error || "Save failed.");
       setSettings(data.settings ?? []);
       setValues((v) => ({ ...v, [key]: "" }));
+      setNotice({ kind: "ok", text: `${key} saved.` });
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Save failed.");
+      setNotice({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Save failed.",
+      });
     } finally {
       setSaving(null);
     }
@@ -312,18 +344,18 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full max-w-[1280px] px-4 py-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-6 md:py-8">
         <LoadingState label="Loading settings…" />
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1280px] px-4 py-8 md:px-8">
+    <div className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-6 md:py-8">
       {/* Eyebrow row + return control */}
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="label-caps text-primary">SYS_CONFIG</span>
+          
           <span className="flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-score-high" />
             <span className="label-caps text-score-high">Encrypted at rest</span>
@@ -371,7 +403,7 @@ export default function SettingsPage() {
       {/* 01 — Key vault */}
       <div className="mt-10 flex items-baseline justify-between gap-3 border-b border-border pb-3">
         <h2 className="font-serif text-2xl font-medium text-foreground">
-          <span className="mr-2 font-mono text-sm text-primary">01 //</span>
+          
           Cryptographic Key Vault
         </h2>
       </div>
@@ -387,10 +419,26 @@ export default function SettingsPage() {
       )}
 
       {loadError && (
-        <div className="mt-5 rounded-md border border-score-low/40 bg-score-low/10 p-4 text-sm text-foreground">
+        <div
+          role="alert"
+          className="mt-5 rounded-md border border-score-low/40 bg-score-low/10 p-4 text-sm text-foreground"
+        >
           <p className="font-medium">Could not load settings</p>
           <p className="mt-1 text-muted-foreground">{loadError}</p>
         </div>
+      )}
+
+      {notice && (
+        <p
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={`mt-5 rounded-md border px-3 py-2 text-sm ${
+            notice.kind === "error"
+              ? "border-destructive/40 bg-destructive/10 text-destructive"
+              : "border-score-high/40 bg-score-high/10 text-score-high"
+          }`}
+        >
+          {notice.text}
+        </p>
       )}
 
       {SETTING_GROUPS.map((g) => {
@@ -401,7 +449,7 @@ export default function SettingsPage() {
             <Expander
               title={
                 <span className="label-caps text-muted-foreground">
-                  {g.label} · {rows.length} key{rows.length === 1 ? "" : "s"}
+                  {g.label} ({rows.length} key{rows.length === 1 ? "" : "s"})
                 </span>
               }
               defaultOpen={g.id === "ai"}
@@ -425,7 +473,10 @@ export default function SettingsPage() {
                 </span>
               )}
             </div>
-            <h3 className="mt-2 font-serif text-xl font-medium text-foreground">
+            <h3
+              id={`setting-${s.key}-label`}
+              className="mt-2 font-serif text-xl font-medium text-foreground"
+            >
               {s.label}
             </h3>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{s.hint}</p>
@@ -443,6 +494,7 @@ export default function SettingsPage() {
                     onChange={(e) =>
                       setValues((v) => ({ ...v, [s.key]: e.target.value }))
                     }
+                    aria-labelledby={`setting-${s.key}-label`}
                     placeholder={
                       s.configured ? "•••••••• (enter new value)" : `Enter ${s.label.toLowerCase()}`
                     }
@@ -458,6 +510,7 @@ export default function SettingsPage() {
                     onChange={(e) =>
                       setValues((v) => ({ ...v, [s.key]: e.target.value }))
                     }
+                    aria-labelledby={`setting-${s.key}-label`}
                     placeholder={
                       s.configured ? "•••••••• (enter new value)" : `Enter ${s.label.toLowerCase()}`
                     }
@@ -495,6 +548,7 @@ export default function SettingsPage() {
                   disabled={saving === s.key}
                   className="btn-ghost shrink-0"
                   title="Remove this key"
+                  aria-label={`Remove ${s.label}`}
                 >
                   <span className="material-symbols text-[18px]">delete</span>
                 </button>
@@ -535,7 +589,7 @@ export default function SettingsPage() {
       {/* 02 — Security administration & diagnostics */}
       <div className="mt-10 flex items-baseline justify-between gap-3 border-b border-border pb-3">
         <h2 className="font-serif text-2xl font-medium text-foreground">
-          <span className="mr-2 font-mono text-sm text-primary">02 //</span>
+          
           Security Administration &amp; Diagnostics
         </h2>
       </div>
@@ -543,6 +597,6 @@ export default function SettingsPage() {
         <AdminPasswordReset />
         <EmailTest />
       </div>
-    </main>
+    </div>
   );
 }

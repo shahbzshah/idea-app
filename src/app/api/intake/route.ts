@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { checkAiQuota } from "@/lib/ai-quota";
 import { requireUser } from "@/lib/auth";
 import { appDetails } from "@/lib/hunter/scraper";
 import { understandMedia, type UnderstandingDraft } from "@/lib/hunter/understanding";
@@ -9,6 +10,7 @@ import {
   validateDataUrlImage,
   MAX_TOTAL_MEDIA_BYTES,
 } from "@/lib/hunter/intake";
+import { completeAiUsage, estimateTokens, logAiUsage } from "@/lib/usage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,7 +82,26 @@ async function buildLinkDraft(
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("Only http(s) links can be imported.");
   }
+  // SSRF protection: reject private/internal hostnames before any fetch.
+  // (Hostname-string based; a DNS-resolved-IP check is still a TODO.)
   const host = parsed.hostname.toLowerCase();
+  // Reject loopback, private, link-local, CGNAT ranges.
+  const isBadHost = [
+    "127.0.0.1", "::1", "0.0.0.0", "localhost",
+    // RFC 1918 private
+    /^10\./, /^172\.16\.|^172\.17\.|^172\.18\.|^172\.19\.|^172\.20\.|^172\.21\.|^172\.22\.|^172\.23\.|^172\.24\.|^172\.25\.|^172\.26\.|^172\.27\.|^172\.28\.|^172\.29\.|^172\.30\.|^172\.31\./,
+    /^192\.168\./,
+    // Link-local
+    /^169\.254\./,
+    // CGNAT (carrier-grade NAT)
+    /^100\.64\.|^100\.65\.|^100\.66\.|^100\.67\.|^100\.68\.|^100\.69\.|^100\.70\.|^100\.71\./,
+  ].some(p => {
+    if (typeof p === "string") return host === p;
+    return p.test(host);
+  });
+  if (isBadHost) {
+    throw new Error(`Rejecting request to private/internal host: ${host}`);
+  }
 
   // Play Store: full import — the app's own title, rating, installs and
   // description, straight from Play. No keyword scan happens here; the
@@ -247,11 +268,22 @@ export async function POST(req: Request) {
       const originalName = typeof body.originalName === "string" ? body.originalName.slice(0, 200) : null;
       const oneLiner = typeof body.oneLiner === "string" ? body.oneLiner.trim() : "";
       const fallbackText = oneLiner || originalName || "";
+      // Cost cap (fixplan finding 5): gate BEFORE the vision call.
+      if (!(await checkAiQuota(user.id))) {
+        return NextResponse.json({ error: "Daily AI quota exceeded." }, { status: 429 });
+      }
+      const attemptId = await logAiUsage({
+        userId: user.id,
+        kind: "intake",
+        tokensIn: estimateTokens(fallbackText.length),
+      });
       const { draft } = await understandMedia({
         images: visionImages,
         kind,
         fallbackText,
+        userId: user.id,
       });
+      await completeAiUsage(attemptId, estimateTokens(JSON.stringify(draft).length));
       const thumbnail = kind === "video" ? contactSheet : images[0];
       const job = await prisma.intakeJob.create({
         data: {

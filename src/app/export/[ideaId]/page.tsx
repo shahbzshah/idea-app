@@ -6,13 +6,14 @@ import { useParams } from "next/navigation";
 import { EXPORT_TOOLS, type ExportToolId } from "@/lib/exporters";
 import { DOC_KINDS } from "@/lib/constants";
 import { apiFetch } from "@/lib/api";
-import { Card, MetricChip } from "@/components/ui";
+import { Card, LoadingState, MetricChip } from "@/components/ui";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 const TOOL_ICONS: Record<ExportToolId, string> = {
   vscode: "code",
   cursor: "code",
-  claude: "auto_awesome",
+  claude: "terminal",
   copilot: "assistant",
   windsurf: "sailing",
   bolt: "bolt",
@@ -388,16 +389,7 @@ function PackChecklist({
 }
 
 function stepLabel(n: number, text: string) {
-  return (
-    <span className="flex items-center gap-2">
-      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-primary font-mono text-[11px] font-bold text-primary-foreground">
-        {n}
-      </span>
-      <span>
-        Step {n} — {text}
-      </span>
-    </span>
-  );
+  return <span>{n}. {text}</span>;
 }
 
 export default function ExportPage() {
@@ -410,6 +402,7 @@ export default function ExportPage() {
     title: string;
     status: string;
   } | null>(null);
+  usePageTitle(idea ? `Export — ${idea.title}` : "Export");
   const [docCount, setDocCount] = useState(0);
   const [selected, setSelected] = useState<ExportToolId>("cursor");
   const [loading, setLoading] = useState(true);
@@ -754,15 +747,15 @@ export default function ExportPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-[1200px] px-4 py-16 text-center text-muted-foreground md:px-8">
-        Loading…
-      </main>
+      <div className="mx-auto w-full max-w-[860px] px-4 py-6 md:px-6 md:py-8">
+        <LoadingState label="Loading export…" />
+      </div>
     );
   }
 
   if (!idea) {
     return (
-      <main className="mx-auto max-w-[1200px] px-4 py-16 text-center md:px-8">
+      <div className="mx-auto max-w-[1200px] px-4 py-16 text-center md:px-6">
         <p className="mb-4 text-muted-foreground">Idea not found.</p>
         <Link
           href="/"
@@ -771,12 +764,12 @@ export default function ExportPage() {
           <span className="material-symbols text-[18px]">arrow_back</span>
           Back home
         </Link>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto max-w-[1200px] px-4 py-6 md:px-8 md:py-12">
+    <div className="mx-auto max-w-[1200px] px-4 py-6 md:px-6 md:py-12">
       <div>
         <div className="mb-6 text-sm">
           <Link
@@ -789,13 +782,11 @@ export default function ExportPage() {
         </div>
 
         <header className="mb-8">
-          <p className="label-caps mb-2 text-primary">Step 05 // Pipeline</p>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
+              {/* Stable page title; readiness lives in the pill and the stat row. */}
               <h1 className="font-serif text-3xl tracking-tight text-foreground md:text-4xl">
-                {docsReady
-                  ? "Your build pack is ready"
-                  : `${applicablePresent} of ${applicableTotal} docs generated`}
+                Export build pack
               </h1>
               <p className="mt-2 text-muted-foreground">
                 Pack for <span className="text-foreground">{idea.title}</span> —{" "}
@@ -874,48 +865,49 @@ export default function ExportPage() {
           }
           className="mb-6"
         >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {/* A single choice, so it reads as a radio list rather than a grid
+              of showcards. */}
+          <div aria-label="AI coding tool" className="divide-y divide-border border-y border-border">
             {EXPORT_TOOLS.map((t) => {
               const active = selected === t.id;
               return (
                 <button
                   key={t.id}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => {
                     setSelected(t.id);
                     setDone(false);
                     setError(null);
                   }}
-                  className={`card-paper p-4 text-left transition-colors ${
-                    active
-                      ? "border-primary bg-primary/10"
-                      : "hover:border-input"
+                  className={`flex w-full items-center gap-3 px-1 py-3 text-left transition-colors ${
+                    active ? "bg-primary/5" : "hover:bg-muted/50"
                   }`}
                 >
-                  <span className="flex items-start justify-between gap-2">
-                    <span
-                      className={`material-symbols text-[24px] ${
-                        active ? "text-primary" : "text-muted-foreground"
-                      }`}
-                    >
-                      {TOOL_ICONS[t.id]}
-                    </span>
-                    {active && (
-                      <span className="material-symbols text-[20px] text-primary">
-                        check_circle
-                      </span>
-                    )}
+                  <span
+                    className={`material-symbols text-[20px] ${
+                      active ? "text-primary" : "text-muted-foreground"
+                    }`}
+                    aria-hidden
+                  >
+                    {TOOL_ICONS[t.id]}
                   </span>
-                  <div className="mt-2 text-sm font-semibold text-foreground">
-                    {t.name}
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {t.tagline}
-                  </div>
-                  {active && (
-                    <span className="pill mt-3 border border-primary/30 bg-primary/10 text-primary">
-                      Selected
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-foreground">
+                      {t.name}
                     </span>
-                  )}
+                    <span className="block text-xs text-muted-foreground">
+                      {t.tagline}
+                    </span>
+                  </span>
+                  <span
+                    className={`material-symbols text-[20px] ${
+                      active ? "text-primary" : "text-muted-foreground/40"
+                    }`}
+                    aria-hidden
+                  >
+                    {active ? "radio_button_checked" : "radio_button_unchecked"}
+                  </span>
                 </button>
               );
             })}
@@ -1308,6 +1300,6 @@ export default function ExportPage() {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

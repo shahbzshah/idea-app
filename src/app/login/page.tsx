@@ -1,17 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function LoginPage() {
   const router = useRouter();
+  usePageTitle("Sign in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  // Move focus to the error summary so a screen-reader user hears it.
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -44,7 +52,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[80vh] w-full max-w-[420px] flex-col justify-center px-4 py-8">
+    <div className="mx-auto flex min-h-[80vh] w-full max-w-[420px] flex-col justify-center px-4 py-8">
       <div className="mb-6 text-center">
         <p className="font-serif text-3xl font-medium tracking-tight text-foreground">
           Ideas App
@@ -67,34 +75,54 @@ export default function LoginPage() {
           Sign in to your Opportunity Hunter.
         </p>
         {error && (
-          <p className="mt-4 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <p
+            ref={errorRef}
+            id="login-error"
+            role="alert"
+            tabIndex={-1}
+            className="mt-4 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
             <span className="material-symbols mt-0.5 shrink-0 text-[18px]">error</span>
             {error}
           </p>
         )}
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <label className="label-caps mb-1.5 block text-muted-foreground">
+            <label
+              htmlFor="login-email"
+              className="label-caps mb-1.5 block text-muted-foreground"
+            >
               Email
             </label>
             <input
+              id="login-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "login-error" : undefined}
               className="input-paper"
             />
           </div>
           <div>
-            <label className="label-caps mb-1.5 block text-muted-foreground">
+            <label
+              htmlFor="login-password"
+              className="label-caps mb-1.5 block text-muted-foreground"
+            >
               Password
             </label>
             <div className="relative">
               <input
+                id="login-password"
                 type={showPassword ? "text" : "password"}
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "login-error" : undefined}
                 className="input-paper pr-11"
               />
               <button
@@ -134,6 +162,6 @@ export default function LoginPage() {
           Your data is owner-scoped — you only see your own projects.
         </p>
       </Card>
-    </main>
+    </div>
   );
 }

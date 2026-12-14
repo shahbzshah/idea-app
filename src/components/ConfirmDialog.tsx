@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 type ConfirmDialogProps = {
   title: string;
@@ -27,15 +28,8 @@ export default function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    cancelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, dialogRef, onCancel);
 
   return (
     <div
@@ -46,10 +40,15 @@ export default function ConfirmDialog({
     >
       <button
         aria-label="Close dialog"
+        tabIndex={-1}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onCancel}
       />
-      <div className="card-paper relative w-full max-w-sm p-6 md:p-8">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="card-paper relative w-full max-w-sm p-6 md:p-8"
+      >
         <h2 className="font-serif text-[1.5rem] font-medium leading-tight text-foreground">
           {title}
         </h2>

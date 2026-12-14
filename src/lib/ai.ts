@@ -1,36 +1,89 @@
 /**
- * AI adapter — NVIDIA Build only (OpenAI-compatible chat completions API).
+ * AI adapter — OpenAI-compatible chat completions. Default provider is
+ * the app-wide NVIDIA key (Settings, admin-managed); a signed-in user
+ * with their own OpenAI-compatible config (My AI page) uses their own
+ * endpoint/key/model instead. Resolution is per call via opts.userId.
  */
 
-const BASE_URL = "https://integrate.api.nvidia.com/v1";
-const DEFAULT_MODEL = "meta/llama-3.2-11b-vision-instruct";
+const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
+const DEFAULT_NVIDIA_MODEL = "meta/llama-3.2-11b-vision-instruct";
 
-/** API key: env var first, then encrypted DB setting (see lib/settings). */
-async function apiKey(): Promise<string> {
+export type ResolvedAi = {
+  provider: "nvidia" | "openai";
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  byok: boolean;
+};
+
+/** Resolve which provider/key/model a call should use for this user. */
+export async function resolveAi(userId?: string | null): Promise<ResolvedAi> {
   const { getSetting } = await import("@/lib/settings");
+  if (userId) {
+    const { getStoredAiConfig, normalizeBaseUrl, decryptStoredKey, DEFAULT_OPENAI_MODEL } =
+      await import("@/lib/user-ai");
+    const stored = await getStoredAiConfig(userId);
+    if (stored?.provider === "openai") {
+      const key = stored.apiKeyEnc ? await decryptStoredKey(stored.apiKeyEnc) : null;
+      if (!key) {
+        throw new AIConfigError(
+          "Your OpenAI-compatible API key is missing. Add it in My AI settings."
+        );
+      }
+      return {
+        provider: "openai",
+        baseUrl: normalizeBaseUrl(stored.baseUrl),
+        apiKey: key,
+        model: stored.model?.trim() || DEFAULT_OPENAI_MODEL,
+        byok: true,
+      };
+    }
+  }
   const key = await getSetting("NVIDIA_API_KEY");
   if (!key) {
     throw new AIConfigError(
       "NVIDIA_API_KEY is not set. Add it in Settings or as an env var."
     );
   }
-  return key;
+  return {
+    provider: "nvidia",
+    baseUrl: NVIDIA_BASE_URL,
+    apiKey: key,
+    model: (await getSetting("NVIDIA_MODEL")) || DEFAULT_NVIDIA_MODEL,
+    byok: false,
+  };
 }
 
-/** Model: env var first, then DB setting, then default. */
-export async function getModel(): Promise<string> {
+/** Model a call will use (BYOK model for BYOK users, else NVIDIA setting). */
+export async function getModel(userId?: string | null): Promise<string> {
+  if (userId) {
+    const { getStoredAiConfig, DEFAULT_OPENAI_MODEL } = await import("@/lib/user-ai");
+    const stored = await getStoredAiConfig(userId);
+    if (stored?.provider === "openai") {
+      return stored.model?.trim() || DEFAULT_OPENAI_MODEL;
+    }
+  }
   const { getSetting } = await import("@/lib/settings");
-  return (await getSetting("NVIDIA_MODEL")) || DEFAULT_MODEL;
+  return (await getSetting("NVIDIA_MODEL")) || DEFAULT_NVIDIA_MODEL;
 }
 
 /**
- * Vision model for the upload front door (plan §4): the VISION_MODEL
- * override when set, otherwise the same model the analysis already uses.
- * Switching models is a Settings change, never a code change.
+ * Vision model for the upload front door (plan §4): BYOK users send frames
+ * to their own model; otherwise the VISION_MODEL override when set,
+ * otherwise the same model the analysis already uses.
  */
-export async function getVisionModel(): Promise<string> {
+export async function getVisionModel(userId?: string | null): Promise<string> {
+  if (userId) return getModel(userId);
   const { getSetting } = await import("@/lib/settings");
   return (await getSetting("VISION_MODEL")) || (await getModel());
+}
+
+/** Provider/model labels for stored analysis records. */
+export async function getAiProviderInfo(
+  userId?: string | null
+): Promise<{ provider: "nvidia" | "openai"; model: string }> {
+  const resolved = await resolveAi(userId);
+  return { provider: resolved.provider, model: resolved.model };
 }
 
 export type ChatContentPart =
@@ -55,8 +108,23 @@ export class AIConfigError extends Error {}
  */
 export function aiErrorMessage(err: unknown): string {
   const msg = err instanceof Error ? err.message : "";
+  if (msg.includes("Your OpenAI-compatible API key is missing")) {
+    return "Your OpenAI-compatible API key is missing. Add it under My AI.";
+  }
   if (msg.includes("NVIDIA_API_KEY is not set")) {
     return "No NVIDIA API key is set. Add one in Settings → NVIDIA API Key.";
+  }
+  const oa = msg.match(/openai API error (\d+)/);
+  if (oa) {
+    const status = oa[1];
+    const tried = msg.match(/\(model ([^)]+)\)/)?.[1];
+    if (status === "401")
+      return "Your AI provider rejected the API key (401). Check the key under My AI.";
+    if (status === "404")
+      return `Your AI provider doesn't offer that model (404${tried ? ` — tried '${tried}'` : ""}). Check the model name under My AI.`;
+    if (status === "429")
+      return "Your AI provider rate limit (429). Wait a minute and try again.";
+    return `Your AI provider returned an error (${status}${tried ? ` — tried '${tried}'` : ""}). Check the base URL, key and model under My AI.`;
   }
   const m = msg.match(/nvidia API error (\d+)/);
   // The model the server actually tried — naming it is the difference
@@ -86,16 +154,18 @@ export async function chat(
     model?: string;
     /** Abort timeout in ms (vision calls use a 20s cap per plan §4). */
     timeoutMs?: number;
+    /** Signed-in user whose BYOK OpenAI-compatible config should be used. */
+    userId?: string | null;
   } = {}
 ): Promise<string> {
-  const key = await apiKey();
-  const mdl = opts.model ?? (await getModel());
+  const resolved = await resolveAi(opts.userId);
+  const mdl = opts.model ?? resolved.model;
 
-  const res = await fetch(`${BASE_URL}/chat/completions`, {
+  const res = await fetch(`${resolved.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${key}`,
+      Authorization: `Bearer ${resolved.apiKey}`,
     },
     body: JSON.stringify({
       model: mdl,
@@ -110,14 +180,14 @@ export async function chat(
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(
-      `nvidia API error ${res.status} (model ${mdl}): ${body.slice(0, 500) || res.statusText}`
+      `${resolved.provider} API error ${res.status} (model ${mdl}): ${body.slice(0, 500) || res.statusText}`
     );
   }
 
   const data = await res.json();
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content.trim()) {
-    throw new Error("nvidia API returned an empty response.");
+    throw new Error(`${resolved.provider} API returned an empty response.`);
   }
   return content;
 }
@@ -127,16 +197,16 @@ export async function chat(
  */
 export async function* chatStream(
   messages: ChatMessage[],
-  opts: { temperature?: number; maxTokens?: number } = {}
+  opts: { temperature?: number; maxTokens?: number; userId?: string | null } = {}
 ): AsyncGenerator<string> {
-  const key = await apiKey();
-  const mdl = await getModel();
+  const resolved = await resolveAi(opts.userId);
+  const mdl = resolved.model;
 
-  const res = await fetch(`${BASE_URL}/chat/completions`, {
+  const res = await fetch(`${resolved.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${key}`,
+      Authorization: `Bearer ${resolved.apiKey}`,
     },
     body: JSON.stringify({
       model: mdl,
@@ -151,7 +221,7 @@ export async function* chatStream(
   if (!res.ok || !res.body) {
     const body = await res.text().catch(() => "");
     throw new Error(
-      `nvidia API error ${res.status}: ${body.slice(0, 500) || res.statusText}`
+      `${resolved.provider} API error ${res.status}: ${body.slice(0, 500) || res.statusText}`
     );
   }
 
@@ -186,7 +256,7 @@ export async function* chatStream(
  */
 export async function chatJson<T>(
   messages: ChatMessage[],
-  opts: { temperature?: number; maxTokens?: number } = {}
+  opts: { temperature?: number; maxTokens?: number; userId?: string | null } = {}
 ): Promise<T> {
   const raw = await chat(messages, opts);
   return parseJsonLoose<T>(raw);

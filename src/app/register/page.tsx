@@ -1,18 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function RegisterPage() {
   const router = useRouter();
+  usePageTitle("Create account");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -43,7 +50,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[80vh] w-full max-w-[420px] flex-col justify-center px-4 py-8">
+    <div className="mx-auto flex min-h-[80vh] w-full max-w-[420px] flex-col justify-center px-4 py-8">
       <div className="mb-6 text-center">
         <p className="font-serif text-3xl font-medium tracking-tight text-foreground">
           Ideas App
@@ -66,45 +73,70 @@ export default function RegisterPage() {
           Your scans, bookmarks and history live here.
         </p>
         {error && (
-          <p className="mt-4 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <p
+            ref={errorRef}
+            id="register-error"
+            role="alert"
+            tabIndex={-1}
+            className="mt-4 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
             <span className="material-symbols mt-0.5 shrink-0 text-[18px]">error</span>
             {error}
           </p>
         )}
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <label className="label-caps mb-1.5 block text-muted-foreground">
+            <label
+              htmlFor="register-name"
+              className="label-caps mb-1.5 block text-muted-foreground"
+            >
               Name <span className="font-normal normal-case tracking-normal">(optional)</span>
             </label>
             <input
+              id="register-name"
+              autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="input-paper"
             />
           </div>
           <div>
-            <label className="label-caps mb-1.5 block text-muted-foreground">
+            <label
+              htmlFor="register-email"
+              className="label-caps mb-1.5 block text-muted-foreground"
+            >
               Email
             </label>
             <input
+              id="register-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "register-error" : undefined}
               className="input-paper"
             />
           </div>
           <div>
-            <label className="label-caps mb-1.5 block text-muted-foreground">
+            <label
+              htmlFor="register-password"
+              className="label-caps mb-1.5 block text-muted-foreground"
+            >
               Password
             </label>
             <div className="relative">
               <input
+                id="register-password"
                 type={showPassword ? "text" : "password"}
                 required
                 minLength={6}
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "register-error" : undefined}
                 className="input-paper pr-11"
               />
               <button
@@ -136,6 +168,6 @@ export default function RegisterPage() {
           Your data is owner-scoped — you only see your own projects.
         </p>
       </Card>
-    </main>
+    </div>
   );
 }

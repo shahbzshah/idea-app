@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomBytes } from "crypto";
 import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     const token = await prisma.passwordResetToken.create({
       data: {
         userId: user.id,
+        token: randomBytes(32).toString("base64url"),
         expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
       },
     });

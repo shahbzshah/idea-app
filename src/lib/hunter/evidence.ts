@@ -25,12 +25,14 @@ import { daysSince, parsePlayDate } from "./dates";
 
 export const EVIDENCE_TTL_MS = 7 * 24 * 3600 * 1000;
 
-/** Standing unknowns: Play data can never answer these. Shown verbatim. */
+/** Standing unknowns: Play data can never answer these. Each entry names
+ *  where the number can actually be obtained (own analytics, benchmarks,
+ *  or paid panels) so the gap is actionable, not just admitted. */
 export const STANDING_UNKNOWNS = [
-  "Retention (will users stay past day 30?) — not in Play data.",
-  "DAU/MAU and real active users — installs are cumulative, not active.",
-  "CAC / LTV and ad efficiency — no spend or revenue data is public.",
-  "Real revenue for any competitor — Play never publishes it; any $/mo figure elsewhere is a model, not a fact.",
+  "Retention (will users stay past day 30?) — not in Play data. From your own analytics after launch (Firebase / Play Console); free category curves in RevenueCat's State of Subscription report; competitor retention only via paid panels (Sensor Tower / data.ai), directional only.",
+  "DAU/MAU and real active users — installs are cumulative, not active. Measure your own with Firebase/Mixpanel post-launch; competitor actives are modelled estimates (Sensor Tower / data.ai, paid). Free proxies already in this packet: install and review velocity.",
+  "CAC / LTV and ad efficiency — no spend or revenue data is public. Your own numbers: ad accounts + attribution (AppsFlyer/Adjust) for CAC, RevenueCat / Play Billing for LTV. Free benchmarks: RevenueCat State of Subscription and Business of Apps CPI reports.",
+  "Real revenue for any competitor — Play never publishes it; any $/mo figure elsewhere is a model, not a fact. Closest sources: Sensor Tower / data.ai paid revenue estimates, Similarweb traffic (free tier), or public filings for listed companies — treat all of them as ranges.",
 ];
 
 const WEDGE_SUFFIX: Record<string, string> = {

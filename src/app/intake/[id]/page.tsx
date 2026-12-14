@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { Card, EmptyState, LoadingState, MetricChip } from "@/components/ui";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 /**
  * Intake job page (plan §2 step 4, §7): the confirmation gate.
@@ -48,6 +49,9 @@ const SOURCE_LABEL: Record<string, string> = {
 export default function IntakeJobPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const [job, setJob] = useState<Job | null>(null);
+  usePageTitle(
+    job?.draft.topic ? `Intake — ${job.draft.topic}` : "Intake review"
+  );
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [researching, setResearching] = useState(false);
@@ -150,7 +154,7 @@ export default function IntakeJobPage({ params }: { params: { id: string } }) {
 
   if (loadError) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-8 md:py-12">
+      <div className="mx-auto max-w-2xl px-4 py-8 md:py-12">
         <EmptyState
           icon="error"
           title={loadError}
@@ -161,14 +165,14 @@ export default function IntakeJobPage({ params }: { params: { id: string } }) {
             </Link>
           }
         />
-      </main>
+      </div>
     );
   }
   if (!job) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-8 md:py-12">
+      <div className="mx-auto max-w-2xl px-4 py-8 md:py-12">
         <LoadingState label="Loading…" />
-      </main>
+      </div>
     );
   }
 
@@ -184,7 +188,7 @@ export default function IntakeJobPage({ params }: { params: { id: string } }) {
           : "border border-score-medium/30 bg-score-medium/10 text-score-medium";
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 py-6 md:py-10">
+    <div className="mx-auto max-w-2xl space-y-5 px-4 py-6 md:py-10">
       <div className="flex items-center justify-between gap-3">
         <Link
           href="/"
@@ -199,7 +203,7 @@ export default function IntakeJobPage({ params }: { params: { id: string } }) {
       </div>
 
       <header className="border-b border-border pb-5">
-        <p className="label-caps text-primary">Intake // Confirmation gate</p>
+        <p className="label-caps text-primary">Intake confirmation</p>
         <h1 className="mt-1 font-serif text-3xl font-medium tracking-tight text-foreground">
           Confirm the topic
         </h1>
@@ -342,7 +346,7 @@ export default function IntakeJobPage({ params }: { params: { id: string } }) {
               Words seen in the media
             </p>
             <p className="font-mono text-[13px] leading-relaxed text-foreground">
-              {job.draft.visible_text.join(" · ")}
+              {job.draft.visible_text.join(", ")}
             </p>
           </div>
         )}
@@ -373,7 +377,7 @@ export default function IntakeJobPage({ params }: { params: { id: string } }) {
       {researching ? (
         <Card>
           <div className="flex items-center gap-3">
-            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" />
+            <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
             <p className="text-sm text-muted-foreground">
               Researching Play Store… this takes a minute or two. This page
               updates on its own.
@@ -439,6 +443,6 @@ export default function IntakeJobPage({ params }: { params: { id: string } }) {
           onCancel={() => setShowDelete(false)}
         />
       )}
-    </main>
+    </div>
   );
 }

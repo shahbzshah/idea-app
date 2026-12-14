@@ -1,4 +1,5 @@
 /** @type {import('next').NextConfig} */
+const isDev = process.env.NODE_ENV === "development";
 const nextConfig = {
   reactStrictMode: true,
   async headers() {
@@ -18,8 +19,13 @@ const nextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://play-lh.googleusercontent.com; connect-src 'self'",
+            // Stitch exports are Tailwind CDN documents rendered in a
+            // sandboxed iframe; the CDN script + Google Fonts must be
+            // allowed or imported screens render unstyled. Everything
+            // else stays same-origin.
+            value: isDev
+              ? "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://cdn.tailwindcss.com"
+              : "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://cdn.tailwindcss.com",
           },
         ],
       },

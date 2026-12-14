@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { checkAiQuota } from "@/lib/ai-quota";
 import { requireUser } from "@/lib/auth";
 import { aiErrorMessage, chat, parseJsonLoose } from "@/lib/ai";
-import { estimateTokens, logAiUsage } from "@/lib/usage";
+import { completeAiUsage, estimateTokens, logAiUsage } from "@/lib/usage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,14 @@ Rules:
 export async function POST(req: Request) {
   const auth = await requireUser(req);
   if ("response" in auth) return auth.response;
+
+  // Cost cap: gate BEFORE the AI call (fixplan finding 5).
+  if (!(await checkAiQuota(auth.user.id))) {
+    return NextResponse.json(
+      { error: "Daily AI quota exceeded." },
+      { status: 429 }
+    );
+  }
 
   const { projectId, ideaId } = await req.json().catch(() => ({}));
   if (!projectId || !ideaId) {
@@ -82,6 +91,16 @@ export async function POST(req: Request) {
   const draftUserPrompt =
     `App: ${idea.title}\n\nMarket analysis:\n${idea.project.preferences.slice(0, 12000)}`;
 
+  // F5: log the AiUsage row BEFORE the AI call — attempts count against the
+  // daily quota even if the call dies mid-flight. tokensOut is filled in
+  // after the call succeeds.
+  const attemptId = await logAiUsage({
+    userId: auth.user.id,
+    projectId,
+    kind: "refine",
+    tokensIn: estimateTokens(DRAFT_SYSTEM.length + draftUserPrompt.length),
+  });
+
   // The AI call is the failure point when the NVIDIA key/model is dead:
   // an uncaught throw used to 500 with an EMPTY body, so the client showed
   // the raw "Unexpected end of JSON input" error. Return a real JSON error.
@@ -92,21 +111,15 @@ export async function POST(req: Request) {
         { role: "system", content: DRAFT_SYSTEM },
         { role: "user", content: draftUserPrompt },
       ],
-      { temperature: 0.6, maxTokens: 2048 }
+      { temperature: 0.6, maxTokens: 2048, userId: auth.user.id }
     );
   } catch (err) {
     console.error("[refine/draft] AI call failed:", err);
     return NextResponse.json({ error: aiErrorMessage(err) }, { status: 502 });
   }
 
-  // Track NVIDIA token consumption (estimated — the API returns no usage).
-  await logAiUsage({
-    userId: auth.user.id,
-    projectId,
-    kind: "refine",
-    tokensIn: estimateTokens(DRAFT_SYSTEM.length + draftUserPrompt.length),
-    tokensOut: estimateTokens(reply.length),
-  });
+  // Fill in the output-token estimate on the attempt row (F5).
+  await completeAiUsage(attemptId, estimateTokens(reply.length));
 
   // The model is instructed to return a fenced ```update block, but it
   // sometimes returns bare JSON or a ```json fence instead — parse tolerantly.

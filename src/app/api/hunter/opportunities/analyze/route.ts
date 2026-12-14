@@ -55,7 +55,7 @@ export async function POST(req: Request) {
 
   let analysis;
   try {
-    analysis = await analyzeOpportunity(packet);
+    analysis = await analyzeOpportunity(packet, auth.user.id);
   } catch (err) {
     console.error("[analyze] grounded analysis failed:", err);
     // Name the real cause (dead model, rejected key, bad JSON) instead

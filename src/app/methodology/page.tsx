@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function MethodologyPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12">
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12">
       <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-primary">
         ← Back to Hunter
       </Link>
@@ -35,7 +35,7 @@ export default function MethodologyPage() {
         <Card label="How Est. revenue is computed">
           <p className="text-sm leading-relaxed text-foreground">
             Paid price × minimum installs — lifetime gross from paid downloads
-            only. It assumes every install paid, so the real figure is lower:
+            only. It assumes every install paid, so the figure is lower:
             Google takes roughly a 30% cut, and refunds and free installs are
             ignored. It is <strong>never a monthly figure</strong> and never
             net revenue. Free apps show “$0 from paid downloads” because
@@ -76,6 +76,6 @@ export default function MethodologyPage() {
       <p className="mt-8 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
         Last updated 28 November 2026
       </p>
-    </main>
+    </div>
   );
 }

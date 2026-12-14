@@ -41,7 +41,7 @@ export async function POST(req: Request) {
       hotness: idea.hotness,
       url: idea.url ?? "",
       text: idea.text ?? "",
-    });
+    }, auth.user.id);
     await prisma.trendIdea.update({
       where: { id },
       data: { analysis: JSON.stringify(analysis) },

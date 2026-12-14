@@ -23,8 +23,10 @@ import {
   readJson,
 } from "@/lib/api";
 import { useEscapeClose } from "@/lib/shortcuts";
+import { usePageTitle } from "@/lib/usePageTitle";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import QuotaIndicator from "@/components/QuotaIndicator";
-import { Card, EmptyState, Expander, LoadingState } from "@/components/ui";
+import { Card, EmptyState, Expander, LoadingState, Spinner } from "@/components/ui";
 
 // Doc kinds the fix pass can regenerate from the locked stack — kept in
 // sync with STACK_SENSITIVE_KINDS in src/lib/docgen.ts.
@@ -197,8 +199,8 @@ function DocHistoryMenu({
             </div>
             <div className="max-h-72 overflow-y-auto">
               {loading && (
-                <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-                  Loading…
+                <p className="flex items-center justify-center gap-2 px-4 py-6 text-center text-sm text-muted-foreground" role="status">
+                  <Spinner className="h-4 w-4" /> Loading…
                 </p>
               )}
               {menuError && (
@@ -234,8 +236,8 @@ function DocHistoryMenu({
                   </div>
                   {previewId === v.id &&
                     (previewLoadingId === v.id ? (
-                      <p className="mt-2 py-3 text-center font-mono text-[11px] text-muted-foreground">
-                        Loading preview…
+                      <p className="mt-2 flex items-center justify-center gap-2 py-3 text-center font-mono text-[11px] text-muted-foreground" role="status">
+                        <Spinner className="h-3.5 w-3.5" /> Loading preview…
                       </p>
                     ) : (
                       previewContents[v.id] != null && (
@@ -294,6 +296,7 @@ export default function DocsPage() {
   const ideaId = params.ideaId;
 
   const [idea, setIdea] = useState<Idea | null>(null);
+  usePageTitle(idea ? `Docs — ${idea.title}` : "Docs");
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [docs, setDocs] = useState<Record<string, string>>({});
   const [docsMeta, setDocsMeta] = useState<Record<string, string>>({});
@@ -356,8 +359,9 @@ export default function DocsPage() {
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editSaved, setEditSaved] = useState(false);
-  // Esc closes the editor popup (same global Escape as the history menu).
-  useEscapeClose(() => {
+  const editorRef = useRef<HTMLDivElement>(null);
+  // Esc closes the editor popup (focus-trapped, same as the other dialogs).
+  useFocusTrap(editOpen, editorRef, () => {
     if (!editSaving) setEditOpen(false);
   });
 
@@ -973,15 +977,15 @@ export default function DocsPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-[1200px] px-6 py-16 text-center">
+      <div className="w-full px-4 py-6 md:px-6 md:py-8">
         <LoadingState label="Loading documents…" />
-      </main>
+      </div>
     );
   }
 
   if (!idea) {
     return (
-      <main className="mx-auto max-w-[1200px] px-6 py-16 text-center">
+      <div className="w-full px-4 py-6 md:px-6 md:py-8">
         <EmptyState
           icon="search_off"
           title="Idea not found"
@@ -992,17 +996,17 @@ export default function DocsPage() {
             </Link>
           }
         />
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-6 py-6">
+    <div className="w-full px-4 py-6 md:px-6">
       {/* Page header */}
       <section className="print-hide border-b border-border pb-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <p className="label-caps text-primary">
-            Step 04 // Pipeline: Technical Documentation Generator
+            Technical documentation
           </p>
           {/* Daily AI quota pre-429 warning */}
           <QuotaIndicator />
@@ -1081,7 +1085,7 @@ export default function DocsPage() {
           leaves a tall empty column beside the decisions panel. */}
       <Card className="print-hide mt-4">
         <Expander
-          title={<span className="label-caps text-muted-foreground">03 // Consistency Audit</span>}
+          title={<span className="label-caps text-muted-foreground">Consistency audit</span>}
           badge={
             consistencyOk !== null ? (
               <span
@@ -1281,8 +1285,8 @@ export default function DocsPage() {
                           key={d.kind}
                           className={`flex min-h-[48px] w-full cursor-pointer items-start justify-between gap-2 p-3 text-left transition-colors ${
                             isActive
-                              ? "border-l-2 border-primary bg-primary/5"
-                              : "border-l-2 border-transparent hover:bg-muted/50"
+                              ? "bg-primary/10"
+                              : "hover:bg-muted/50"
                           } ${status === "queued" ? "opacity-70 hover:opacity-100" : ""}`}
                         >
                           <button
@@ -1309,7 +1313,7 @@ export default function DocsPage() {
                               <span className="mt-0.5 block font-mono text-[11px] text-muted-foreground">
                                 {docs[d.kind]
                                   ? `${words.toLocaleString()} words • ${docDateLabel(d.kind)}`
-                                  : "0 words • Pending generation"}
+                                  : "Not generated"}
                               </span>
                             </span>
                           </button>
@@ -1442,7 +1446,7 @@ export default function DocsPage() {
                     </span>
                     {regenerating && (
                       <span className="flex items-center gap-1.5 font-mono text-[11px] text-score-medium">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-score-medium" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-score-medium" />
                         Writing…
                       </span>
                     )}
@@ -1469,7 +1473,7 @@ export default function DocsPage() {
                         ? "Generating now…"
                         : "Not saved yet"}
                     {activeContent &&
-                      ` · ${wordCount} words · ~${readMinutes} min read`}
+                      `, ${wordCount} words, ~${readMinutes} min read`}
                   </p>
                 </div>
                 <div className="print-hide flex flex-wrap items-center gap-2">
@@ -1488,7 +1492,7 @@ export default function DocsPage() {
                           }
                         }}
                         placeholder="Find in doc…"
-                        className="w-28 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/60"
+                        className="w-28 bg-transparent text-xs text-foreground placeholder:text-muted-foreground/60"
                       />
                       {findQuery && (
                         <>
@@ -1620,9 +1624,11 @@ export default function DocsPage() {
           }}
         >
           <div
+            ref={editorRef}
             role="dialog"
             aria-modal="true"
             aria-label={`${activeMeta?.title ?? activeKind} — view and edit`}
+            tabIndex={-1}
             className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-background shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1635,12 +1641,13 @@ export default function DocsPage() {
                   {activeMeta?.label ?? activeKind}
                   {activeContent
                     ? ` · ${wordCount} words`
-                    : " · Not generated yet"}
+                    : ", not generated yet"}
                 </p>
               </div>
               <button
                 onClick={() => !editSaving && setEditOpen(false)}
                 title="Close"
+                aria-label="Close editor"
                 className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <span className="material-symbols text-[20px]">close</span>
@@ -1663,7 +1670,7 @@ export default function DocsPage() {
                   value={editDraft}
                   onChange={(e) => setEditDraft(e.target.value)}
                   placeholder={`Write the ${activeMeta?.title ?? activeKind} in Markdown…`}
-                  className="h-[50vh] w-full resize-none rounded-md border border-border bg-background p-4 font-mono text-sm leading-relaxed text-foreground outline-none focus:border-primary"
+                  className="h-[50vh] w-full resize-none rounded-md border border-border bg-background p-4 font-mono text-sm leading-relaxed text-foreground focus:border-primary"
                 />
               )}
               {editError && (
@@ -1723,6 +1730,6 @@ export default function DocsPage() {
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }

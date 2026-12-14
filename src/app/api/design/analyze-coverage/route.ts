@@ -165,7 +165,7 @@ No other text.`;
       chunks.map((chunk, ci) =>
         chatJson<{ covered: boolean; matchedFile: string | null; reason: string }[]>(
           [{ role: "user", content: buildPrompt(chunk, ci * CHUNK) }],
-          { temperature: 0.1, maxTokens: 2000 }
+          { temperature: 0.1, maxTokens: 2000, userId: auth.user.id }
         )
       )
     ).then((parts) => parts.flat());

@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function ForgotPasswordPage() {
+  usePageTitle("Forgot password");
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
@@ -27,7 +29,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-8">
+    <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-8">
       <div className="mb-6 text-center">
         <p className="font-serif text-3xl font-medium tracking-tight text-foreground">
           Ideas App
@@ -47,7 +49,7 @@ export default function ForgotPasswordPage() {
         </div>
         <h1 className="font-serif text-xl font-semibold">Forgot password</h1>
         {sent ? (
-          <div className="space-y-4">
+          <div className="space-y-4" role="status">
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <span className="material-symbols mt-0.5 shrink-0 text-[18px] text-score-high">
                 check_circle
@@ -64,14 +66,24 @@ export default function ForgotPasswordPage() {
             <p className="text-sm text-muted-foreground">
               Enter your account email and we&apos;ll send you a reset link.
             </p>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="input-paper min-h-[44px] w-full"
-              onKeyDown={(e) => e.key === "Enter" && submit()}
-            />
+            <div>
+              <label
+                htmlFor="forgot-email"
+                className="label-caps mb-1.5 block text-muted-foreground"
+              >
+                Email
+              </label>
+              <input
+                id="forgot-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="input-paper min-h-[44px] w-full"
+                onKeyDown={(e) => e.key === "Enter" && submit()}
+              />
+            </div>
             <Button
               onClick={submit}
               loading={sending}
@@ -92,6 +104,6 @@ export default function ForgotPasswordPage() {
           Your data is owner-scoped — you only see your own projects.
         </p>
       </Card>
-    </main>
+    </div>
   );
 }

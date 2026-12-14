@@ -16,8 +16,14 @@ backend/prisma/dev.db
 backend/prisma/dev.db-journal
 npm-debug.log*
 *.log
+.playwright-mcp/
 
 # Local-only Prisma engine workaround (Vercel downloads engines itself)
 .prisma-engines/
 run-dev.cmd
+
+# Reference clone (has its own .git) and generated artifacts
+features/
+palette-proof.html
+scripts/color/corpus.cache.json
 

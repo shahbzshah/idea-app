@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { verifyCronAuth } from "@/lib/cron-auth";
+import { requireUser, isAdminUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,16 +9,30 @@ export const dynamic = "force-dynamic";
 /**
  * POST /api/admin/merge-users — one-shot account consolidation.
  * Moves ALL user-scoped rows to the keeper account, then deletes every
- * other user. Auth: Ed25519 cron signature (same key as the watchlist job).
- * Body: { keepEmail: string, confirm: true }
+ * other user. Auth: the daily cron's signature (Ed25519, same key as the
+ * watchlist job), OR a signed-in admin session (so a human needs admin,
+ * not just the Settings-readable secret). Body: { keepEmail: string,
+ * confirm: true }
  *
  * This exists because user rows cascade-delete their data (onDelete: Cascade),
  * so rows must be reassigned BEFORE the old users are removed.
  */
 export async function POST(req: Request) {
   const rawBody = await req.text();
+  // Auth: the daily cron signature, OR a signed-in admin session. This
+  // keeps the cron working while a human needs admin access to run the
+  // destructive route (not just the Settings-readable secret).
   if (!(await verifyCronAuth(req, rawBody))) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    const auth = await requireUser(req, { allowBypass: false });
+    if ("response" in auth) {
+      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    }
+    if (!(await isAdminUser(auth.user.id, auth.user.email))) {
+      return NextResponse.json(
+        { error: "Admin access required." },
+        { status: 403 }
+      );
+    }
   }
 
   let body: { keepEmail?: string; confirm?: boolean };

@@ -82,7 +82,7 @@ export async function POST(req: Request) {
 
     const docs = [];
     for (const kind of kinds) {
-      docs.push(await generateDocForIdea(ideaId, kind));
+      docs.push(await generateDocForIdea(ideaId, kind, { userId: auth.user.id }));
     }
 
     return NextResponse.json({ docs });

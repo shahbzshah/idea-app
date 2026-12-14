@@ -227,7 +227,7 @@ export default function UploadPanel({
             : "Drag & drop your Stitch export FOLDER here — or files"}
         </p>
         <p className="mt-1 text-xs text-muted-foreground/70">
-          Folders work: every screen stays grouped · .md · .html · .png · .jpg ·
+          Folders work: every screen stays grouped (.md, .html, .png, .jpg,
           .webp
         </p>
         <div className="mt-3 flex items-center justify-center gap-3">

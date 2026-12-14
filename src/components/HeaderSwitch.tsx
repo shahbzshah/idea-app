@@ -1,16 +1,17 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import AppHeader from "./AppHeader";
 
 /**
- * The AppHeader owns every screen size now (its own mobile two-row bar +
- * hamburger drawer replaced the Hunter page's TopAppBar), so it renders
- * everywhere except public share pages, which render without app chrome.
+ * Renders the app chrome (left navigation sidebar + top bar + steps dock,
+ * owned by AppHeader) around the page content. Public share pages render
+ * without app chrome.
  */
-export default function HeaderSwitch() {
+export default function HeaderSwitch({ children }: { children?: ReactNode }) {
   const pathname = usePathname();
   // Public share pages render without auth and without the app chrome.
-  if (pathname.startsWith("/share")) return null;
-  return <AppHeader />;
+  if (pathname.startsWith("/share")) return <>{children}</>;
+  return <AppHeader>{children}</AppHeader>;
 }

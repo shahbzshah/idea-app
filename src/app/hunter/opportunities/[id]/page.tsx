@@ -5,10 +5,15 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { scoreTier, timeAgo } from "@/lib/hunter/ui";
 import { estimatedRevenue } from "@/lib/hunter/revenueEstimate";
+import {
+  benchmarkForCategory,
+  GLOBAL_AVG_CPI_2025,
+} from "@/lib/hunter/benchmarks";
 import { apiFetch } from "@/lib/api";
 import NewBadge from "@/components/NewBadge";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { EmptyState, Expander, MetricChip, ScoreBadge, Tooltip } from "@/components/ui";
+import { usePageTitle } from "@/lib/usePageTitle";
+import { EmptyState, Expander, LoadingState, MetricChip, ScoreBadge, Tooltip } from "@/components/ui";
 
 type Analysis = {
   id: string;
@@ -146,6 +151,63 @@ function ScoreSparkline({ points }: { points: ScorePoint[] }) {
   );
 }
 
+/** Area-chart card chart: smooth lime line + gradient fill (image-style).
+ *  `domain` pins the y-range; otherwise it auto-scales with padding. */
+function ScoreAreaChart({
+  points,
+  domain,
+}: {
+  points: number[];
+  domain?: [number, number];
+}) {
+  const W = 560;
+  const H = 150;
+  const PADX = 6;
+  const PADT = 12;
+  const PADB = 10;
+  const rawMin = Math.min(...points);
+  const rawMax = Math.max(...points);
+  const span = rawMax - rawMin || 1;
+  const [lo, hi] = domain ?? [rawMin - span * 0.18, rawMax + span * 0.18];
+  const x = (i: number) =>
+    points.length === 1 ? W / 2 : PADX + (i * (W - PADX * 2)) / (points.length - 1);
+  const y = (v: number) => PADT + (1 - (v - lo) / (hi - lo || 1)) * (H - PADT - PADB);
+  // Catmull-Rom → cubic bezier smoothing.
+  let line = `M${x(0).toFixed(1)},${y(points[0]).toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    const c1x = x(i) + (x(i + 1) - x(Math.max(0, i - 1))) / 6;
+    const c1y = y(p1) + (y(p2) - y(p0)) / 6;
+    const c2x = x(i + 1) - (x(Math.min(points.length - 1, i + 2)) - x(i)) / 6;
+    const c2y = y(p2) - (y(p3) - y(p1)) / 6;
+    line += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${x(i + 1).toFixed(1)},${y(p2).toFixed(1)}`;
+  }
+  const area = `${line} L${x(points.length - 1).toFixed(1)},${H} L${x(0).toFixed(1)},${H} Z`;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Score chart, current ${Math.round(points[points.length - 1])}`}>
+      <defs>
+        <linearGradient id="scoreAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill="url(#scoreAreaGrad)" />
+      <path d={line} fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" />
+      <circle
+        cx={x(points.length - 1)}
+        cy={y(points[points.length - 1])}
+        r="4"
+        fill="var(--primary)"
+        stroke="var(--background)"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
 function AnalysisCards({ content }: { content: string }) {
   let a: any = null;
   try {
@@ -253,13 +315,13 @@ function AnalysisCards({ content }: { content: string }) {
       num: "06",
       kicker: "Standing Out",
       kickerClass: "text-primary",
-      icon: "auto_awesome",
+      icon: "swords",
       title: "How to Beat Them",
       body: (
         <ul className="space-y-2.5 pt-1 text-sm text-muted-foreground">
           {a.differentiation.map((s: string, i: number) => (
             <li key={i} className="flex items-start gap-2">
-              <Icon name="auto_awesome" className="text-primary text-[16px] mt-0.5" />
+              <Icon name="check" className="text-primary text-[16px] mt-0.5" />
               <span>{s}</span>
             </li>
           ))}
@@ -365,17 +427,15 @@ function AnalysisCards({ content }: { content: string }) {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-3">
       {cards.map((c) => (
-        <div key={c.num} className="card-elevated flex flex-col justify-between space-y-3 p-5">
-          <div className="border-b border-border pb-3">
-            <div className={`mb-1 flex items-center gap-2 label-caps ${c.kickerClass}`}>
-              <Icon name={c.icon} className="text-[18px]" />
-              <span>
-                {c.num} / {c.kicker}
-              </span>
+        <div key={c.num} className="flex flex-col gap-3 border-t border-border pt-4">
+          <div>
+            <div className={`mb-1 flex items-center gap-2 text-xs font-medium ${c.kickerClass}`}>
+              <Icon name={c.icon} className="text-[16px]" />
+              <span>{c.kicker}</span>
             </div>
-            <h3 className="font-serif text-xl font-semibold text-foreground">{c.title}</h3>
+            <h3 className="text-lg font-semibold text-foreground">{c.title}</h3>
           </div>
           <div>{c.body}</div>
         </div>
@@ -387,7 +447,17 @@ function AnalysisCards({ content }: { content: string }) {
 /** Grounded go/no-go scorecard (plan item 8). Renders only when the
  * stored analysis carries a scorecard; legacy prose analyses fall back
  * to AnalysisCards. */
-function ScorecardCards({ content }: { content: string }) {
+function ScorecardCards({
+  content,
+  category,
+  velocityPerDay,
+  deltaRatings30,
+}: {
+  content: string;
+  category?: string | null;
+  velocityPerDay?: number | null;
+  deltaRatings30?: number | null;
+}) {
   let a: any = null;
   try {
     a = JSON.parse(content);
@@ -411,7 +481,7 @@ function ScorecardCards({ content }: { content: string }) {
     { key: "wedge_keyword", label: `Wedge keyword: ${sc.wedge_keyword?.keyword ?? "—"}`, c: sc.wedge_keyword },
   ];
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className={`rounded-md border px-4 py-3 ${verdictCls}`}>
         <p className="flex flex-wrap items-center gap-2 font-serif text-xl font-semibold">
           <span className="label-caps text-muted-foreground">Verdict</span>
@@ -424,10 +494,10 @@ function ScorecardCards({ content }: { content: string }) {
           evidence scores Unknown — never 0, never a guess.
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-3">
         {criteria.map(({ key, label, c }) => (
-          <div key={key} className="card-elevated flex flex-col space-y-2 p-5">
-            <span className="label-caps text-muted-foreground">{label}</span>
+          <div key={key} className="flex flex-col gap-2 border-t border-border pt-4">
+            <span className="text-xs font-medium text-muted-foreground">{label}</span>
             <p className="font-mono text-3xl font-semibold text-foreground">
               {c?.value === "Unknown" || c?.value == null ? "Unknown" : `${c.value}/100`}
             </p>
@@ -439,7 +509,7 @@ function ScorecardCards({ content }: { content: string }) {
         ))}
       </div>
       {Array.isArray(sc.kill_criteria) && sc.kill_criteria.length > 0 && (
-        <div className="card-paper p-5 md:p-6">
+        <div className="border-t border-border pt-5 md:pt-6">
           <h3 className="border-b border-border pb-2 font-serif text-lg font-medium text-foreground">Kill criteria</h3>
           <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
             {sc.kill_criteria.map((k: string, i: number) => (
@@ -452,7 +522,7 @@ function ScorecardCards({ content }: { content: string }) {
         </div>
       )}
       {Array.isArray(sc.verified_quotes) && sc.verified_quotes.length > 0 && (
-        <div className="card-paper p-5 md:p-6">
+        <div className="border-t border-border pt-5 md:pt-6">
           <h3 className="border-b border-border pb-2 font-serif text-lg font-medium text-foreground">
             Verified user quotes
           </h3>
@@ -462,7 +532,7 @@ function ScorecardCards({ content }: { content: string }) {
           </p>
           <ul className="mt-3 space-y-3">
             {sc.verified_quotes.map((q: any, i: number) => (
-              <li key={i} className="border-l-2 border-primary/40 pl-3">
+              <li key={i} className="border-l border-border pl-3">
                 <p className="text-sm italic leading-relaxed text-foreground">“{q.text}”</p>
                 <p className="mt-1 font-mono text-[12px] text-muted-foreground">
                   {q.appTitle} · {q.stars}★
@@ -472,21 +542,80 @@ function ScorecardCards({ content }: { content: string }) {
           </ul>
         </div>
       )}
-      {/* What the AI does not know — standing unknowns, always shown. */}
-      <div className="card-paper p-5 md:p-6">
+      {/* What the AI does not know — and where to get it. Standing
+          unknowns, always shown; source chips keyed by topic so cached
+          analyses (old wording) get the same guidance. */}
+      <div className="border-t border-border pt-5 md:pt-6">
         <h3 className="border-b border-border pb-2 font-serif text-lg font-medium text-foreground">
-          What the AI does not know
+          What the AI does not know — and where to get it
         </h3>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-          Play data cannot answer these. Any analysis that fills them in is guessing.
+          Play data cannot answer these, and any analysis that fills them in from Play
+          data is guessing. Each one is measurable or estimable elsewhere:
         </p>
-        <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-          {(Array.isArray(sc.unknowns) ? sc.unknowns : []).map((u: string, i: number) => (
-            <li key={i} className="flex items-start gap-2">
-              <Icon name="help" className="text-[16px] mt-0.5" />
-              <span>{u}</span>
-            </li>
-          ))}
+        <ul className="mt-3 space-y-3">
+          {(Array.isArray(sc.unknowns) ? sc.unknowns : []).map((u: string, i: number) => {
+            const cut = u.indexOf(" — ");
+            const title = cut > -1 ? u.slice(0, cut) : u;
+            const detail = cut > -1 ? u.slice(cut + 3) : "";
+            const chips: string[] = title.includes("Retention")
+              ? ["Your analytics (free)", "RevenueCat benchmarks (free)", "Sensor Tower / data.ai (paid)"]
+              : title.includes("DAU/MAU")
+                ? ["Your analytics (free)", "Sensor Tower estimates (paid)", "Velocity proxies (in this packet)"]
+                : title.includes("CAC")
+                  ? ["Your ad accounts + attribution", "RevenueCat / Play Billing", "RevenueCat SOS benchmarks (free)"]
+                  : title.includes("Real revenue")
+                    ? ["Sensor Tower / data.ai estimates (paid)", "Similarweb (free tier)", "Public filings"]
+                    : [];
+            const bench = benchmarkForCategory(category);
+            let benchmarkLine: string | null = null;
+            if (title.includes("Retention")) {
+              benchmarkLine =
+                `${bench.bucket} D30 usage retention median: ${bench.d30Retention ?? "—"}% (UXCam/AppsFlyer 2026)` +
+                (bench.subsMonthly12m != null
+                  ? ` · subscription 12-mo retention ${bench.subsMonthly12m}% monthly / ${bench.subsAnnual12m}% annual (RevenueCat SOS 2026, 115k apps)`
+                  : "");
+            } else if (title.includes("DAU/MAU")) {
+              benchmarkLine =
+                velocityPerDay != null
+                  ? `This app's proxies: ${velocityPerDay.toFixed(1)} ratings/day${deltaRatings30 != null ? ` · 30-day delta ${deltaRatings30 >= 0 ? "+" : ""}${deltaRatings30}` : ""} — an activity signal, not active users`
+                  : "This app's proxies: install + review velocity in the packet above";
+            } else if (title.includes("CAC")) {
+              benchmarkLine =
+                bench.cpiAndroid != null
+                  ? `Android CPI (${bench.bucket}): ≈ $${bench.cpiAndroid.toFixed(2)} blended, 2026 (AppsFlyer via Business of Apps) · global avg $${GLOBAL_AVG_CPI_2025.toFixed(2)} (2025)`
+                  : `Global avg CPI $${GLOBAL_AVG_CPI_2025.toFixed(2)} (2025, Business of Apps/AppsFlyer) — finer category splits sit in paid panels`;
+            } else if (title.includes("Real revenue")) {
+              benchmarkLine =
+                "No free official source exists. Similarweb's free tier is JS-rendered and bot-walled — it needs an API key or a browser session, so the tool cannot fetch it automatically.";
+            }
+            return (
+              <li key={i} className="flex items-start gap-2">
+                <Icon name="help" className="text-[16px] mt-0.5 shrink-0" />
+                <span>
+                  <span className="text-sm font-medium text-foreground">{title}</span>
+                  {detail && <span className="block text-sm leading-relaxed text-muted-foreground">{detail}</span>}
+                  {chips.length > 0 && (
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      {chips.map((c) => (
+                        <span
+                          key={c}
+                          className="rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground"
+                        >
+                          {c}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  {benchmarkLine && (
+                    <span className="mt-1.5 block font-mono text-[11px] leading-relaxed text-muted-foreground">
+                      {benchmarkLine}
+                    </span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </div>
@@ -572,9 +701,9 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
       : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* How this score works */}
-      <section className="card-paper p-5 md:p-6">
+      <section className="border-t border-border pt-5 md:pt-6">
         <div className="border-b border-border pb-3">
           <span className="label-caps text-muted-foreground">Score anatomy</span>
           <h2 className="mt-0.5 font-serif text-[1.75rem] font-medium leading-tight text-foreground">
@@ -616,7 +745,7 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
       </section>
 
       {/* Momentum + range */}
-      <section className="card-paper p-5 md:p-6">
+      <section className="border-t border-border pt-5 md:pt-6">
         <div className="border-b border-border pb-3">
           <span className="label-caps text-muted-foreground">Momentum &amp; range</span>
           <h2 className="mt-0.5 font-serif text-[1.75rem] font-medium leading-tight text-foreground">
@@ -671,7 +800,7 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
                       min={1}
                       value={effLow}
                       onChange={(e) => setPriorLow(e.target.value ? Number(e.target.value) : null)}
-                      className="w-20 rounded-md border border-input bg-card px-2 py-1.5 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
+                      className="w-20 rounded-md border border-input bg-card px-2 py-1.5 font-mono text-sm text-foreground focus:border-foreground"
                     />
                   </label>
                   <label className="text-muted-foreground">
@@ -681,7 +810,7 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
                       min={1}
                       value={effHigh}
                       onChange={(e) => setPriorHigh(e.target.value ? Number(e.target.value) : null)}
-                      className="w-20 rounded-md border border-input bg-card px-2 py-1.5 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
+                      className="w-20 rounded-md border border-input bg-card px-2 py-1.5 font-mono text-sm text-foreground focus:border-foreground"
                     />
                   </label>
                   <span className="text-muted-foreground">
@@ -715,7 +844,7 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
       </section>
 
       {/* Wedge audit */}
-      <section className="card-paper p-5 md:p-6">
+      <section className="border-t border-border pt-5 md:pt-6">
         <div className="border-b border-border pb-3">
           <span className="label-caps text-muted-foreground">Keyword wedge audit</span>
           <h2 className="mt-0.5 font-serif text-[1.75rem] font-medium leading-tight text-foreground">
@@ -769,7 +898,7 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
       </section>
 
       {/* Monetisation strip */}
-      <section className="card-paper p-5 md:p-6">
+      <section className="border-t border-border pt-5 md:pt-6">
         <div className="border-b border-border pb-3">
           <span className="label-caps text-muted-foreground">Monetisation signals</span>
           <h2 className="mt-0.5 font-serif text-[1.75rem] font-medium leading-tight text-foreground">
@@ -806,7 +935,7 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
       </section>
 
       {/* Freshness */}
-      <section className="card-paper p-5 md:p-6">
+      <section className="border-t border-border pt-5 md:pt-6">
         <div className="border-b border-border pb-3">
           <span className="label-caps text-muted-foreground">Freshness</span>
           <h2 className="mt-0.5 font-serif text-[1.75rem] font-medium leading-tight text-foreground">
@@ -847,11 +976,11 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
       </section>
 
       {/* Review themes */}
-      <section className="card-paper p-5 md:p-6">
+      <section className="border-t border-border pt-5 md:pt-6">
         <div className="border-b border-border pb-3">
-          <span className="label-caps text-muted-foreground">What users actually complain about</span>
+          <span className="label-caps text-muted-foreground">Complaint themes</span>
           <h2 className="mt-0.5 font-serif text-[1.75rem] font-medium leading-tight text-foreground">
-            Complaint themes, from real 1–3★ reviews <NewBadge />
+            From 1–3★ reviews <NewBadge />
           </h2>
         </div>
         {evidence.miningNote && (
@@ -880,7 +1009,7 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
                     </p>
                   </div>
                   {t.quotes?.map((q: any, i: number) => (
-                    <p key={i} className="mt-2 border-l-2 border-primary/40 pl-3 text-sm italic leading-relaxed text-muted-foreground">
+                    <p key={i} className="mt-2 border-l border-border pl-3 text-sm italic leading-relaxed text-muted-foreground">
                       “{q.text}”
                       <span className="mt-0.5 block font-mono text-[12px] not-italic">
                         {q.appTitle} · {q.stars}★{q.date ? ` · ${q.date}` : ""}
@@ -895,7 +1024,7 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
       </section>
 
       {/* Trend */}
-      <section className="card-paper p-5 md:p-6">
+      <section className="border-t border-border pt-5 md:pt-6">
         <div className="border-b border-border pb-3">
           <span className="label-caps text-muted-foreground">90-day trend</span>
           <h2 className="mt-0.5 font-serif text-[1.75rem] font-medium leading-tight text-foreground">
@@ -914,7 +1043,7 @@ function EvidenceSections({ evidence, opp }: { evidence: any; opp: Opportunity }
       </section>
 
       {/* Cross-checks */}
-      <section className="card-paper p-5 md:p-6">
+      <section className="border-t border-border pt-5 md:pt-6">
         <div className="border-b border-border pb-3">
           <span className="label-caps text-muted-foreground">Manual cross-checks</span>
           <h2 className="mt-0.5 font-serif text-[1.75rem] font-medium leading-tight text-foreground">
@@ -960,6 +1089,7 @@ export default function OpportunityDetailPage({
 }) {
   const router = useRouter();
   const [opp, setOpp] = useState<Opportunity | null>(null);
+  usePageTitle(opp ? opp.title : "Opportunity");
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [history, setHistory] = useState<ScorePoint[]>([]);
   const [evidence, setEvidence] = useState<any | null>(null);
@@ -1196,7 +1326,7 @@ export default function OpportunityDetailPage({
 
   if (error) {
     return (
-      <main className="mx-auto w-full max-w-[1200px] px-6 py-8">
+      <div className="mx-auto w-full max-w-[860px] px-4 py-6 md:px-6 md:py-8">
         <p className="text-muted-foreground">{error}</p>
         <Link
           href="/"
@@ -1205,15 +1335,15 @@ export default function OpportunityDetailPage({
           <Icon name="arrow_back" className="text-[18px]" />
           Back to Opportunities
         </Link>
-      </main>
+      </div>
     );
   }
 
   if (!opp) {
     return (
-      <main className="mx-auto w-full max-w-[1200px] px-6 py-8">
-        <p className="text-muted-foreground">Loading…</p>
-      </main>
+      <div className="mx-auto w-full max-w-[860px] px-4 py-6 md:px-6 md:py-8">
+        <LoadingState label="Loading opportunity…" />
+      </div>
     );
   }
 
@@ -1254,7 +1384,7 @@ export default function OpportunityDetailPage({
 
   return (
     <>
-      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col space-y-6 px-6 py-8">
+      <div className="mx-auto flex w-full max-w-[860px] flex-1 flex-col space-y-4 px-4 py-6 md:px-6 md:py-8">
         {/* Inline action error (bookmark / delete / send-to-builder) */}
         {actionError && (
           <div
@@ -1290,13 +1420,13 @@ export default function OpportunityDetailPage({
             <span>ARCHIVE ID: {archiveId}</span>
             <span className="h-1.5 w-1.5 rounded-full bg-score-high" />
             <span className="pill border border-score-high/40 bg-score-high/10 text-score-high">
-              Live Radar Signal
+              Live radar signal
             </span>
           </div>
         </section>
 
         {/* Header card */}
-        <section className="card-elevated p-6 md:p-8">
+        <section className="card-elevated p-5 md:p-6">
           {/* Dossier header band */}
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <span className="label-caps text-muted-foreground">Opportunity dossier</span>
@@ -1439,7 +1569,7 @@ export default function OpportunityDetailPage({
           </div>
 
           {/* Metric strip — real data only */}
-          <div className="card-paper grid grid-cols-2 gap-4 p-5 pt-6 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 border-y border-border py-5 md:grid-cols-4">
             <MetricChip
               label="User Rating"
               value={
@@ -1474,7 +1604,7 @@ export default function OpportunityDetailPage({
 
         {/* Score history */}
         {history.length > 0 && (
-          <section className="card-paper p-5 md:p-6">
+          <section className="border-t border-border pt-5 md:pt-6">
             <div className="mb-3 flex items-baseline justify-between border-b border-border pb-3">
               <div>
                 <span className="label-caps text-muted-foreground">Score history</span>
@@ -1498,7 +1628,7 @@ export default function OpportunityDetailPage({
 
         {/* Why it scores */}
         {summaryParagraphs.length > 0 && (
-          <section className="card-paper p-6 md:p-8">
+          <section className="border-t border-border pt-5 md:pt-6">
             <div className="mb-4 flex items-center gap-3 border-b border-border pb-4">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary font-mono text-sm font-bold text-foreground">
                 ¶
@@ -1523,45 +1653,60 @@ export default function OpportunityDetailPage({
               ))}
             </div>
             {bars.length > 0 && (
-              <div className="mt-6 grid grid-cols-1 gap-6 border-t border-border pt-5 font-mono text-[13px] md:grid-cols-3">
-                {bars.map((b) => (
-                  <div key={b.label}>
-                    <div className="mb-1.5 flex justify-between">
-                      <Tooltip
-                        content={
-                          b.label === "App Quality"
-                            ? "How good the app is: rating, reviews and install base."
-                            : b.label === "Market Size"
-                              ? "How many people want what this app does."
-                              : "High rating, low installs, thin competition — the underrated gap."
-                        }
-                      >
-                        <span className="cursor-help text-muted-foreground">{b.label}</span>
-                      </Tooltip>
-                      <span className="font-bold text-foreground">{b.value}</span>
-                    </div>
-                    <div className="h-1 w-full overflow-hidden bg-border">
-                      <div
-                        className={`h-full ${barClass(b.tint)}`}
-                        style={{ width: `${b.pct}%` }}
-                      />
-                    </div>
+              <div className="mt-6 overflow-hidden rounded-xl border border-border bg-background">
+                <div className="flex flex-wrap items-end justify-between gap-2 px-5 pt-4">
+                  <div>
+                    <p className="label-caps text-muted-foreground">Composite score</p>
+                    <p className="font-mono text-3xl font-bold leading-tight text-foreground">
+                      {Math.round(opp.score)}
+                      <span className="text-base font-medium text-muted-foreground">/100</span>
+                    </p>
                   </div>
-                ))}
+                  {history.length >= 2 && (
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {history[0].score} → {history[history.length - 1].score} over {history.length} scans
+                    </p>
+                  )}
+                </div>
+                <div className="px-2 pt-1">
+                  <ScoreAreaChart
+                    points={
+                      history.length >= 2
+                        ? history.map((p) => p.score)
+                        : bars.map((b) => b.pct)
+                    }
+                    domain={history.length >= 2 ? undefined : [0, 100]}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 font-mono text-[11px] text-muted-foreground">
+                  {history.length >= 2 ? (
+                    <>
+                      <span>{history[0].scannedAt.slice(0, 10)}</span>
+                      <span>score trend</span>
+                      <span>{history[history.length - 1].scannedAt.slice(0, 10)}</span>
+                    </>
+                  ) : (
+                    bars.map((b) => (
+                      <span key={b.label} title={b.label}>
+                        {b.label} <span className="font-bold text-foreground">{b.value}</span>
+                      </span>
+                    ))
+                  )}
+                </div>
               </div>
             )}
             <Link
               href="/methodology"
               className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
             >
-              How we score →
+              How we score
             </Link>
           </section>
         )}
 
         {/* Evidence packet: wedge, velocity, themes, trend, cross-checks */}
         {evidenceLoading && !evidence && (
-          <section className="card-paper p-5 md:p-6">
+          <section className="border-t border-border pt-5 md:pt-6">
             <p className="text-sm text-muted-foreground">
               Building the evidence packet — wedge audit, velocity, review themes…
             </p>
@@ -1569,13 +1714,13 @@ export default function OpportunityDetailPage({
         )}
         {evidence && <EvidenceSections evidence={evidence} opp={opp} />}
         {evidenceNote && !evidence && (
-          <section className="card-paper p-5 md:p-6">
+          <section className="border-t border-border pt-5 md:pt-6">
             <p className="text-sm text-muted-foreground">{evidenceNote}</p>
           </section>
         )}
 
         {/* AI Synthesized Intelligence */}
-        <section className="space-y-6">
+        <section className="space-y-4">
           <div className="border-b border-border pb-3">
             <span className="label-caps text-muted-foreground">AI synthesis</span>
             <div className="mt-1 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -1600,8 +1745,8 @@ export default function OpportunityDetailPage({
           </div>
 
           {analyzing && analyses.length === 0 && (
-            <div className="card-paper flex items-center gap-3 p-5">
-              <Icon name="psychology" className="animate-pulse text-primary text-[22px]" />
+            <div className="flex items-center gap-3 border-t border-border pt-5">
+              <Icon name="psychology" className="text-primary text-[22px]" />
               <p className="text-sm text-muted-foreground">
                 Synthesizing intelligence — reading the market, scoring the gap…
               </p>
@@ -1617,7 +1762,7 @@ export default function OpportunityDetailPage({
           )}
 
           {analyses.length === 0 && !analyzing && !analyzeError && (
-            <div className="card-paper">
+            <div className="border-t border-border pt-5">
               <EmptyState
                 icon="psychology"
                 title="No analysis yet"
@@ -1625,7 +1770,7 @@ export default function OpportunityDetailPage({
               />
             </div>
           )}
-          <div className="space-y-8">
+          <div className="space-y-4">
             {analyses.map((a, i) => {
               // Grounded scorecards render as verdict + criteria;
               // legacy prose analyses keep the old card layout.
@@ -1633,7 +1778,14 @@ export default function OpportunityDetailPage({
                 try {
                   const parsed = JSON.parse(a.content);
                   if (parsed?.scorecard) {
-                    return <ScorecardCards content={a.content} />;
+                    return (
+                      <ScorecardCards
+                        content={a.content}
+                        category={opp.category}
+                        velocityPerDay={opp.velocityPerDay}
+                        deltaRatings30={opp.deltaRatings30}
+                      />
+                    );
                   }
                 } catch {
                   // fall through to legacy cards
@@ -1677,11 +1829,13 @@ export default function OpportunityDetailPage({
 
         {/* Spacer so the sticky bar never covers content */}
         <div className="h-24" />
-      </main>
+      </div>
 
-      {/* Sticky bottom action bar — Send to Builder is the ONE rust CTA */}
-      <aside className="sticky bottom-0 z-40 w-full border-t border-border bg-card-elevated px-6 py-4">
-        <div className="mx-auto flex w-full max-w-[1200px] flex-col items-center justify-between gap-4 sm:flex-row">
+      {/* Sticky bottom action bar — Send to Builder is the ONE rust CTA.
+          z-50 keeps it above the floating steps dock, which would otherwise
+          paint its icons over the bar. */}
+      <aside className="sticky bottom-0 z-50 w-full border-t border-border bg-card-elevated px-4 py-4 md:px-6">
+        <div className="mx-auto flex w-full max-w-[860px] flex-col items-center justify-between gap-4 sm:flex-row">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-card text-primary">
               <Icon name="bolt" />

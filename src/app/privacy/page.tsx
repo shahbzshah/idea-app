@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12">
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12">
       <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-primary">
         ← Back to Hunter
       </Link>
@@ -71,6 +71,6 @@ export default function PrivacyPage() {
       <p className="mt-8 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
         Last updated 28 November 2026
       </p>
-    </main>
+    </div>
   );
 }

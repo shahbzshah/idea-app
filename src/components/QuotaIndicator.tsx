@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 
 /**
- * Compact AI quota pill ("NVIDIA NIM · used/quota" with a usage bar).
+ * Compact AI quota pill (progress ring + compact used count, e.g. "108k").
  * Fetches /api/usage on mount; hides silently if the fetch fails so it can
  * never break the page. Turns amber past 150/200 and rust-red past 180/200
  * as a pre-429 warning. Used in the header and inline on Refine/Docs.
+ * The full "used of quota" figure stays in the aria-label/title.
  */
 export default function QuotaIndicator() {
   const [used, setUsed] = useState<number | null>(null);
@@ -40,32 +41,56 @@ export default function QuotaIndicator() {
     : overAmber
       ? "text-score-medium"
       : "text-muted-foreground";
-  const barTone = overRed
-    ? "bg-score-low"
+  const ringTone = overRed
+    ? "text-score-low"
     : overAmber
-      ? "bg-score-medium"
-      : "bg-score-high";
+      ? "text-score-medium"
+      : "text-score-high";
   const pct = Math.min(100, Math.round((used / quota) * 100));
+  const compact = (n: number) =>
+    n >= 1000 ? `${parseFloat((n / 1000).toFixed(1))}k` : `${n}`;
+
+  // Progress ring geometry (r=7 in a 16x16 viewBox).
+  const R = 7;
+  const C = 2 * Math.PI * R;
 
   return (
     <span
-      className="hidden items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 sm:inline-flex"
-      title="Daily AI quota"
+      className="hidden items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 sm:inline-flex"
+      title={`Daily AI quota — ${used} of ${quota} used (${pct}%)`}
       role="status"
       aria-label={`AI quota used today: ${used} of ${quota}`}
     >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${overRed ? "bg-score-low" : "bg-score-high"}`}
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        className="-rotate-90"
         aria-hidden="true"
-      />
-      <span className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-        NVIDIA NIM
-      </span>
-      <span className="h-1 w-16 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-        <span className={`block h-full ${barTone}`} style={{ width: `${pct}%` }} />
-      </span>
+      >
+        <circle
+          cx="8"
+          cy="8"
+          r={R}
+          fill="none"
+          strokeWidth="2"
+          style={{ stroke: "var(--muted)" }}
+        />
+        <circle
+          cx="8"
+          cy="8"
+          r={R}
+          fill="none"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeDasharray={C}
+          strokeDashoffset={C - (pct / 100) * C}
+          className={ringTone}
+          style={{ stroke: "currentColor" }}
+        />
+      </svg>
       <span className={`font-mono text-[11px] font-semibold ${tone}`}>
-        {used}/{quota}
+        {compact(used)}
       </span>
     </span>
   );

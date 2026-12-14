@@ -103,6 +103,7 @@ export async function POST(req: Request) {
           for await (const token of chatStream(messages, {
             temperature: 0.7,
             maxTokens: 3500,
+            userId: auth.user.id,
           })) {
             full += token;
             send({ token });

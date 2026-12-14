@@ -22,32 +22,39 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: pwError }, { status: 400 });
   }
 
-  const resetToken = await prisma.passwordResetToken.findUnique({
-    where: { token },
-    include: { user: true },
+  // Hash outside the transaction: bcrypt (cost 12) is ~250 ms of CPU and we
+  // don't want to hold a DB transaction open across it.
+  const newHash = await hashPassword(newPassword);
+  const now = new Date();
+  let claimed: boolean = false;
+
+  // Atomic claim: flip usedAt only if the token is still unused AND unexpired.
+  // Two parallel requests can't both win — the loser's updateMany matches
+  // zero rows (usedAt is already set), so it aborts before touching the user.
+  await prisma.$transaction(async (tx) => {
+    const claim = await tx.passwordResetToken.updateMany({
+      where: { token, usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now },
+    });
+    if (claim.count !== 1) return;
+    const rt = await tx.passwordResetToken.findUnique({
+      where: { token },
+      select: { userId: true },
+    });
+    if (!rt) return;
+    await tx.user.update({
+      where: { id: rt.userId },
+      data: { passwordHash: newHash },
+    });
+    claimed = true;
   });
 
-  if (
-    !resetToken ||
-    resetToken.usedAt ||
-    resetToken.expiresAt.getTime() < Date.now()
-  ) {
+  if (!claimed) {
     return NextResponse.json(
       { error: "This reset link is invalid or expired." },
       { status: 400 }
     );
   }
-
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: resetToken.userId },
-      data: { passwordHash: await hashPassword(newPassword) },
-    }),
-    prisma.passwordResetToken.update({
-      where: { id: resetToken.id },
-      data: { usedAt: new Date() },
-    }),
-  ]);
 
   return NextResponse.json({ ok: true });
 }

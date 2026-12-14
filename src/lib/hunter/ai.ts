@@ -4,7 +4,7 @@
  * Uses the shared NVIDIA-backed `chat()` adapter from `@/lib/ai`.
  */
 
-import { chat, getModel } from "@/lib/ai";
+import { chat, getAiProviderInfo } from "@/lib/ai";
 import type { TrendIdea } from "./trends";
 
 const IDEA_PROMPT = `You are a mobile-app market analyst. Someone spotted this app idea trending
@@ -91,12 +91,13 @@ export interface OpportunityAnalysis {
  * go/no-go scorecard; code validates the output before it is stored.
  */
 export async function analyzeOpportunity(
-  packet: import("./evidence").EvidencePacket
+  packet: import("./evidence").EvidencePacket,
+  userId?: string | null
 ): Promise<OpportunityAnalysis> {
   const prompt = SCORECARD_PROMPT.replace("{packet}", JSON.stringify(packet));
   const text = await chat(
     [{ role: "user", content: prompt }],
-    { temperature: 0.1, maxTokens: 2048 }
+    { temperature: 0.1, maxTokens: 4096, userId }
   );
   const parsed = JSON.parse(stripJsonFence(text));
   const { validateScorecard } = await import("./scorecard");
@@ -118,8 +119,8 @@ export async function analyzeOpportunity(
       confidence: packet.composite.confidence,
       asOf: packet.asOf,
     },
-    provider: "nvidia",
-    model: await getModel(),
+    provider: (await getAiProviderInfo(userId)).provider,
+    model: (await getAiProviderInfo(userId)).model,
   };
 }
 function stripJsonFence(text: string): string {
@@ -135,19 +136,20 @@ function stripJsonFence(text: string): string {
  * Deep-dive AI analysis of a trending idea. Returns the structured
  * analysis shape used by the "Send to Builder" flow.
  */
-export async function analyzeIdea(idea: TrendIdea): Promise<IdeaAnalysis> {
+export async function analyzeIdea(idea: TrendIdea, userId?: string | null): Promise<IdeaAnalysis> {
   const prompt = IDEA_PROMPT.replace("{title}", idea.title)
     .replace("{source}", idea.source)
     .replace("{context}", (idea.text || "").slice(0, 800));
 
   const text = await chat(
     [{ role: "user", content: prompt }],
-    { temperature: 0.4, maxTokens: 2048 }
+    { temperature: 0.4, maxTokens: 4096, userId }
   );
   const parsed = JSON.parse(stripJsonFence(text));
+  const info = await getAiProviderInfo(userId);
   return {
     ...parsed,
-    provider: "nvidia",
-    model: process.env.NVIDIA_MODEL || "meta/llama-3.2-11b-vision-instruct",
+    provider: info.provider,
+    model: info.model,
   };
 }

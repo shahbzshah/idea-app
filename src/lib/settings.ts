@@ -76,6 +76,13 @@ export const SETTING_DEFS = [
     env: "NVIDIA_MODEL",
   },
   {
+    key: "STITCH_API_KEY",
+    label: "Stitch API Key (shared default)",
+    hint: "Lets the Design page auto-generate screens via Google Stitch (@google/stitch-sdk) when a user has no key of their own. Create one in Stitch Settings → API keys. Users' own keys (My AI page) take precedence.",
+    secret: true,
+    env: "STITCH_API_KEY",
+  },
+  {
     key: "VISION_MODEL",
     label: "Vision Model (optional)",
     hint: "Model used to read uploaded images and video frames. Empty means the NVIDIA Model above (which itself defaults to meta/llama-3.2-11b-vision-instruct).",

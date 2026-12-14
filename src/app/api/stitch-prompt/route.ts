@@ -1,16 +1,19 @@
 import { NextResponse } from "next/server";
+import { checkAiQuota } from "@/lib/ai-quota";
+import { completeAiUsage, estimateTokens, logAiUsage } from "@/lib/usage";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { chatJson, AIConfigError } from "@/lib/ai";
-import { estimateTokens, logAiUsage } from "@/lib/usage";
 import {
   parseStoryTitles,
   requiredScreensFromStories,
 } from "@/lib/story-screens";
-import { pickPalette, describePalette } from "@/lib/palettes";
+import { pickPalette } from "@/lib/palettes";
+import { pickPaletteEngine, describePaletteEngine } from "@/lib/palette-engine";
+import { parseTechDecisions, techDecisionsBlock } from "@/lib/decisions";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 export const dynamic = "force-dynamic";
 
 const IS_BUILD = process.env.NEXT_PHASE === "phase-production-build";
@@ -78,6 +81,7 @@ export async function GET(req: Request) {
           pitch: true,
           targetAudience: true,
           monetization: true,
+          updatedAt: true,
         },
       },
     },
@@ -95,18 +99,21 @@ export async function GET(req: Request) {
         targetAudience: approved.targetAudience,
         monetization: approved.monetization ?? null,
         opportunityScore: extractOpportunityScore(approved.pitch),
+        updatedAt: approved.updatedAt.toISOString(),
       }
     : null;
   // The palette is picked deterministically from the idea (see
-  // src/lib/palettes.ts) — the Design page shows it without regenerating.
-  const palette = approved
-    ? pickPalette({
+  // src/lib/palette-engine.ts) — the Design page shows it without
+  // regenerating, and the same project always gets the same colours.
+  const picked = approved
+    ? pickPaletteEngine({
         projectId,
         title: approved.title,
         pitch: approved.pitch,
         features,
       })
     : null;
+  const palette = picked?.palette ?? null;
   // The Design page's platform switch needs the project's current
   // platform, stack lock and locked decisions to flip them together.
   return NextResponse.json({
@@ -114,6 +121,11 @@ export async function GET(req: Request) {
     features,
     idea,
     palette,
+    // Provenance for the Design page: which catalogue anchor the palette was
+    // derived from, its score, and the full token set.
+    paletteAnchor: picked?.anchor ?? null,
+    paletteScore: picked?.score ?? null,
+    paletteTokens: picked?.tokens ?? null,
     platform: project?.platform ?? null,
     stackLock: project?.stackLock ?? null,
     techDecisions: project?.techDecisions ?? null,
@@ -123,6 +135,14 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireUser(req);
   if ("response" in auth) return auth.response;
+
+  // Cost cap: gate BEFORE the AI call (fixplan finding 5).
+  if (!(await checkAiQuota(auth.user.id))) {
+    return NextResponse.json(
+      { error: "Daily AI quota exceeded." },
+      { status: 429 }
+    );
+  }
 
   try {
     const body = await req.json();
@@ -156,16 +176,17 @@ export async function POST(req: Request) {
     const monetization = (approvedIdea.monetization ?? "").trim();
     const opportunityScore = extractOpportunityScore(approvedIdea.pitch);
 
-    // Colour: the AI always picked "deep slate dark mode", so every app
-    // came out the same ash grey. The palette is now picked from the
-    // library by app type + dark-mode request — never slate, grey, or ash.
-    const palette = pickPalette({
+    // Colour: derived from the curated catalogue anchor that matches the app
+    // type, then varied deterministically per project. The prompt carries all
+    // sixteen roles, so the generator no longer invents on-primary/muted/border.
+    const picked = pickPaletteEngine({
       projectId,
       title: approvedIdea.title,
       pitch: approvedIdea.pitch,
       features,
     });
-    const paletteText = describePalette(palette);
+    const palette = picked.palette;
+    const paletteText = describePaletteEngine(picked);
 
     // User stories define the flows — and flows are what need screens.
     // Without them, designs ship without sign-up, login, or edit screens.
@@ -181,6 +202,19 @@ export async function POST(req: Request) {
       storyTitles.length > 0
         ? storyTitles.map((t, i) => `${i + 1}. ${t}`).join("\n")
         : "n/a — no USER_STORIES document yet; generate it from the Docs page for a complete screen list.";
+
+    // Everything agreed upstream must reach Design: the refined brief
+    // from Refine chat, plus the locked stack/decisions from Docs.
+    const briefDoc = await prisma.document
+      .findUnique({
+        where: { ideaId_kind: { ideaId: approvedIdea.id, kind: "REFINED_BRIEF" } },
+        select: { content: true },
+      })
+      .catch(() => null);
+    const briefContext = briefDoc?.content?.trim()
+      ? `\nREFINED BRIEF (agreed in Refine chat — canonical, wins on conflict):\n${briefDoc.content.slice(0, 8000)}\n`
+      : "REFINED BRIEF: none saved yet.\n";
+    const stackContext = `LOCKED TECH STACK: ${project.stackLock || "none specified"}\n${techDecisionsBlock(parseTechDecisions(project.techDecisions))}\n`;
 
     const system =
       "You are a UI/UX designer who writes expert prompts for Google Stitch (Google's AI UI design tool). You respond ONLY with valid JSON — no markdown fences, no commentary.";
@@ -222,7 +256,7 @@ Pitch: ${approvedIdea.pitch}
 Target audience: ${approvedIdea.targetAudience}
 Monetisation: ${monetization || "n/a"}
 Opportunity score: ${opportunityScore ? `${opportunityScore}/100` : "n/a"}
-
+${briefContext}${stackContext}
 COMPLETE FEATURE LIST — every feature below MUST be reflected in the screens and components you design. Do not drop any:
 ${featureList}
 
@@ -230,7 +264,7 @@ ${requiredScreensBlock}
 
 Design direction: ${project.preferences || "none specified — choose a clean, modern direction that fits the app type and audience"}
 
-COLOUR PALETTE — use EXACTLY this palette. Do not substitute, do not invent another one, and do NOT use slate, grey, ash, or neutral grey backgrounds — the background must be the exact colour below:
+COLOUR PALETTE — use EXACTLY this palette. Do not substitute and do not invent another one — the background must be the exact colour below:
 ${paletteText}
 
 Requirements:
@@ -243,7 +277,16 @@ ${platformRequirement}- "promptText": the full Stitch prompt as ONE detailed par
 Respond with JSON:
 {"appType": string, "screens": string[], "colorScheme": string, "style": string, "components": string[], "platform": string, "promptText": string}`;
 
-    const data = await chatJson<{
+    // F5: log the attempt BEFORE the AI call so a killed call still counts
+    // against the daily quota; fill in tokensOut after it succeeds.
+    const attemptId = await logAiUsage({
+      userId: auth.user.id,
+      projectId,
+      kind: "design",
+      tokensIn: estimateTokens(system.length + user.length),
+    });
+
+    type StitchData = {
       appType: string;
       screens: string[];
       colorScheme: string;
@@ -251,26 +294,39 @@ Respond with JSON:
       components: string[];
       platform: string;
       promptText: string;
-    }>(
-      [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-      { temperature: 0.9, maxTokens: 1500 }
-    );
-
-    if (!data?.promptText || !Array.isArray(data?.screens)) {
-      throw new Error("AI returned an invalid Stitch prompt structure.");
+    };
+    // Thinking models often spend the whole budget reasoning out loud and
+    // never emit the JSON (observed 500s) — retry once with a strict
+    // output-only instruction, and give the call real headroom.
+    let data: StitchData | null = null;
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < 2 && !data; attempt++) {
+      try {
+        const parsed = await chatJson<StitchData>(
+          [
+            { role: "system", content: system },
+            {
+              role: "user",
+              content:
+                attempt === 0
+                  ? user
+                  : `${user}\n\nIMPORTANT: Output ONLY the JSON object now. No reasoning text, no markdown fences, no commentary before or after it.`,
+            },
+          ],
+          { temperature: 0.4, maxTokens: 4096, userId: auth.user.id }
+        );
+        if (!parsed?.promptText || !Array.isArray(parsed?.screens)) {
+          throw new Error("AI returned an invalid Stitch prompt structure.");
+        }
+        data = parsed;
+      } catch (err) {
+        lastErr = err;
+      }
     }
+    if (!data) throw lastErr ?? new Error("AI returned an invalid Stitch prompt structure.");
 
-    // Track NVIDIA token consumption (estimated — the API returns no usage).
-    await logAiUsage({
-      userId: auth.user.id,
-      projectId,
-      kind: "design",
-      tokensIn: estimateTokens(system.length + user.length),
-      tokensOut: estimateTokens(JSON.stringify(data).length),
-    });
+    // Fill in the output-token estimate on the attempt row (F5).
+    await completeAiUsage(attemptId, estimateTokens(JSON.stringify(data).length));
 
     const asStringArr = (v: unknown) =>
       Array.isArray(v) ? v.map(String) : [];
@@ -377,11 +433,21 @@ Respond with JSON:
     return NextResponse.json({ prompt });
   } catch (err) {
     if (err instanceof AIConfigError) {
-      return NextResponse.json({ error: err.message }, { status: 500 });
+      return NextResponse.json({ error: err.message }, { status: 502 });
     }
     console.error("Stitch prompt generation failed:", err);
-    const message =
-      err instanceof Error ? err.message : "Failed to generate Stitch prompt.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    // Parse/structure failures mean the model answered in prose instead
+    // of JSON — surface a retryable message, not the raw SyntaxError.
+    const isParseFailure =
+      err instanceof SyntaxError ||
+      (err instanceof Error && /invalid Stitch prompt|JSON|Unexpected token/.test(err.message));
+    return NextResponse.json(
+      {
+        error: isParseFailure
+          ? "The AI returned an unreadable response. Please try Regenerate again."
+          : "Failed to generate Stitch prompt.",
+      },
+      { status: 502 }
+    );
   }
 }

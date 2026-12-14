@@ -1,0 +1,230 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { generateWithStitch, generationKeyFor, StitchNotConnectedError } from "@/lib/stitch";
+import { estimateTokens, logAiUsage, completeAiUsage } from "@/lib/usage";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+/**
+ * POST /api/stitch/generate { projectId, ideaId } — the auto hand:
+ * sends the stored Stitch prompt to Google Stitch via the official SDK
+ * (device type from the project's platform), then imports every
+ * generated screen as an Upload so preview/coverage/docs pick it up
+ * exactly like a manual zip import. 409 needsKey when no Stitch key is
+ * connected (own key, else the shared app key).
+ */
+export async function POST(req: Request) {
+  const auth = await requireUser(req, { allowBypass: false });
+  if ("response" in auth) return auth.response;
+
+  const { projectId, ideaId, promptId, addendum } = (await req.json().catch(() => ({}))) as {
+    projectId?: string;
+    ideaId?: string;
+    /** StitchPrompt.id — the stable per-prompt key a fix set points at. */
+    promptId?: string;
+    /**
+     * Extra instructions appended to the stored prompt for this run only —
+     * used by "Send fixes to Stitch" to apply a review's gaps. The stored
+     * prompt stays canonical; the addendum changes the generation key, so a
+     * revision generates a new batch instead of replaying the old one.
+     */
+    addendum?: string;
+  };
+  if (!projectId || !ideaId) {
+    return NextResponse.json({ error: "Missing projectId or ideaId." }, { status: 400 });
+  }
+  const revision = typeof addendum === "string" ? addendum.trim().slice(0, 4000) : "";
+
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, userId: auth.user.id },
+    select: { id: true, platform: true },
+  });
+  if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+
+  const idea = await prisma.idea.findFirst({
+    where: { id: ideaId, projectId },
+    select: { id: true, title: true, status: true },
+  });
+  if (!idea) return NextResponse.json({ error: "Idea not found." }, { status: 404 });
+  if (idea.status !== "approved") {
+    return NextResponse.json({ error: "Approve this idea first (click 'I Like This!')." }, { status: 400 });
+  }
+
+  // Bind to the exact prompt the caller means when it names one; otherwise
+  // fall back to the newest prompt for the project.
+  const prompt = promptId
+    ? await prisma.stitchPrompt.findFirst({
+        where: { id: promptId, projectId, project: { userId: auth.user.id } },
+      })
+    : await prisma.stitchPrompt.findFirst({
+        where: { projectId, project: { userId: auth.user.id } },
+        orderBy: { createdAt: "desc" },
+      });
+  if (!prompt?.promptText?.trim()) {
+    return NextResponse.json(
+      { error: "Generate the Stitch prompt first (the button above), then send it to Stitch." },
+      { status: 400 }
+    );
+  }
+
+  // Reconcile the target Stitch project.
+  //
+  // A run that dies mid-flight (server restart, MCP timeout) leaves the prompt
+  // pointing at a project that never received screens, while the real design
+  // lives in the newest imported batch. Prefer the batch: that is the design
+  // the user can see, so a fix has to land on it rather than on a dead id.
+  const newestBatch = await prisma.upload.findFirst({
+    where: { projectId, type: "html", batchId: { startsWith: "stitch-" } },
+    orderBy: { createdAt: "desc" },
+    select: { batchId: true },
+  });
+  const batchProjectId = newestBatch?.batchId?.replace(/^stitch-/, "") ?? null;
+  const targetProjectId =
+    batchProjectId && batchProjectId !== prompt.stitchProjectId
+      ? batchProjectId
+      : prompt.stitchProjectId;
+
+  // The prompt actually sent: the canonical text, plus the review's fixes
+  // when this is a revision run.
+  const effectivePrompt = revision
+    ? `${prompt.promptText}\n\nREVISION INSTRUCTIONS — apply these to the design:\n${revision}`
+    : prompt.promptText;
+
+  // Idempotency: the same prompt + device type must never generate twice.
+  // A completed generation for this exact prompt returns its already-
+  // imported screens; an in-flight one (claimed <6 min ago) 409s.
+  const deviceType = project.platform === "web" ? "DESKTOP" : "MOBILE";
+  // Keyed by the prompt record + this revision, not by the prompt text:
+  // one prompt = one key, each fix set = one revision of it.
+  const genKey = generationKeyFor(prompt.id, deviceType, revision);
+  if (prompt.generationKey === genKey && prompt.generatedAt && prompt.generatedBatchId) {
+    const existing = await prisma.upload.findMany({
+      where: { projectId, batchId: prompt.generatedBatchId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, filename: true },
+    });
+    if (existing.length > 0) {
+      return NextResponse.json({
+        ok: true,
+        alreadyGenerated: true,
+        stitchProjectId: prompt.stitchProjectId,
+        batchId: prompt.generatedBatchId,
+        imported: existing.length,
+        uploads: existing,
+      });
+    }
+    // Batch was deleted since — fall through and regenerate.
+  }
+  if (
+    prompt.generationKey === genKey &&
+    prompt.generatingAt &&
+    Date.now() - prompt.generatingAt.getTime() < 6 * 60 * 1000
+  ) {
+    return NextResponse.json(
+      { error: "This prompt is already generating in Stitch. Wait for it to finish, then check the uploads below.", generating: true },
+      { status: 409 }
+    );
+  }
+  await prisma.stitchPrompt.update({
+    where: { id: prompt.id },
+    data: {
+      generationKey: genKey,
+      generatingAt: new Date(),
+      // A new generation supersedes the previous result.
+      generatedAt: null,
+      generatedBatchId: null,
+    },
+  });
+
+  const attemptId = await logAiUsage({
+    userId: auth.user.id,
+    projectId,
+    kind: "design",
+    tokensIn: estimateTokens(effectivePrompt.length),
+  });
+
+  try {
+    const { stitchProjectId, screens } = await generateWithStitch(auth.user.id, {
+      title: idea.title,
+      promptText: effectivePrompt,
+      deviceType,
+      // Apply inside the project this prompt already owns — reconciled above
+      // so it is the project that actually holds the current screens.
+      stitchProjectId: targetProjectId,
+      onProjectCreated: async (sid) => {
+        await prisma.stitchPrompt.update({
+          where: { id: prompt.id },
+          data: { stitchProjectId: sid },
+        });
+      },
+    });
+
+    const batchId = `stitch-${stitchProjectId}`;
+    // A revision replaces this prompt's screens rather than stacking another
+    // batch: same prompt, same Stitch project, same batch id. Only clear the
+    // old set once we actually have new screens to put there.
+    if (screens.length > 0) {
+      await prisma.upload
+        .deleteMany({ where: { projectId, batchId, type: "html" } })
+        .catch(() => {});
+    }
+    const created = [];
+    for (const s of screens) {
+      const row = await prisma.upload.create({
+        data: {
+          projectId,
+          type: "html",
+          filename: s.filename,
+          path: `uploads/${projectId}/${s.filename}`,
+          content: s.html.slice(0, 60000),
+          batchId,
+        },
+        select: { id: true, filename: true },
+      });
+      created.push(row);
+    }
+
+    await prisma.stitchPrompt.update({
+      where: { id: prompt.id },
+      data: {
+        stitchProjectId,
+        generatedBatchId: batchId,
+        generatedAt: new Date(),
+        generatingAt: null,
+      },
+    }).catch(() => {});
+
+    await completeAiUsage(
+      attemptId,
+      estimateTokens(screens.reduce((n, s) => n + s.html.length, 0))
+    );
+    return NextResponse.json({ ok: true, stitchProjectId, batchId, imported: created.length, uploads: created });
+  } catch (err) {
+    // Release the claim so the user can retry immediately.
+    await prisma.stitchPrompt
+      .update({ where: { id: prompt.id }, data: { generatingAt: null } })
+      .catch(() => {});
+    if (err instanceof StitchNotConnectedError) {
+      return NextResponse.json(
+        { error: "Stitch is not connected yet. Add your Stitch API key to auto-generate.", needsKey: true },
+        { status: 409 }
+      );
+    }
+    console.error("[stitch/generate] failed:", err);
+    const raw = err instanceof Error ? err.message : "";
+    const code = (err as { code?: string })?.code;
+    const friendly = raw.includes("API keys are not supported")
+      ? "Stitch's API currently rejects API keys for generation (it wants an OAuth sign-in session). Use “Copy prompt & Open Stitch” above — generation in the Stitch tab, then drop the export here."
+      : raw.includes("STITCH_DOWNLOAD_BLOCKED")
+        ? "Stitch generated your screens (they're in your Stitch account) but blocks API-key downloads of the HTML. Download the ZIP in Stitch and drop it in the Artifact Archive below — it imports exactly the same way."
+        : code === "AUTH_FAILED"
+        ? "Stitch rejected the API key. Reconnect it under My AI."
+        : code === "RATE_LIMITED"
+          ? "Stitch rate limit hit. Wait a minute and try again."
+          : "Stitch generation failed. Try again, or use Copy prompt & Open Stitch manually.";
+    return NextResponse.json({ error: friendly }, { status: 502 });
+  }
+}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomBytes } from "crypto";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 
@@ -33,7 +34,12 @@ export async function POST(req: Request) {
   }
 
   const record = await prisma.shareToken.create({
-    data: { projectId: project.id },
+    data: {
+      projectId: project.id,
+      token: randomBytes(32).toString("base64url"),
+      // 30-day expiry so leaked links stop working.
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    },
     select: { token: true },
   });
   return NextResponse.json(

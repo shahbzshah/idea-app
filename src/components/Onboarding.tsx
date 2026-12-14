@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ONBOARD_EVENT, useEscapeClose } from "@/lib/shortcuts";
+import { ONBOARD_EVENT } from "@/lib/shortcuts";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 const FLAG = "tt_onboarded";
 
@@ -42,6 +43,7 @@ const STEPS = [
 export default function Onboarding() {
   const router = useRouter();
   const [visible, setVisible] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   // No auto-show: the tour only appears when manually triggered via the
   // help icon or the Settings "Take the pipeline tour" button.
@@ -62,7 +64,7 @@ export default function Onboarding() {
     setVisible(false);
   }, []);
 
-  useEscapeClose(dismiss);
+  useFocusTrap(visible, dialogRef, dismiss);
 
   const start = useCallback(() => {
     dismiss();
@@ -78,7 +80,11 @@ export default function Onboarding() {
       aria-modal="true"
       aria-label="Welcome tour"
     >
-      <div className="card-elevated max-h-[90dvh] w-full max-w-md overflow-y-auto p-6 md:p-7">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="card-elevated max-h-[90dvh] w-full max-w-md overflow-y-auto p-6 md:p-7"
+      >
         <div className="mb-1 flex items-start justify-between gap-3">
           <div>
             <p className="label-caps text-primary">Welcome</p>

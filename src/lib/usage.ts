@@ -9,30 +9,58 @@ export function estimateTokens(chars: number): number {
 }
 
 /**
- * Records one NVIDIA call's token consumption for a user/project.
- * kind: "docgen" | "refine". Skips silently if no userId is available.
+ * Records one NVIDIA call for a user/project.
+ * kind: "docgen" | "refine" | "design" | "intake" | "stitch".
+ *
+ * Log the row BEFORE the AI call (an attempt counts against the daily
+ * quota even if the call is killed mid-flight) and call completeAiUsage
+ * with the row id after success to fill in tokensOut.
+ * Skips silently if no userId is available; returns the created row's id
+ * or null when nothing was created.
  */
 export async function logAiUsage(args: {
   userId?: string | null;
   projectId?: string | null;
   kind: string;
   tokensIn: number;
-  tokensOut: number;
-}): Promise<void> {
-  if (!args.userId) return;
+  tokensOut?: number;
+}): Promise<string | null> {
+  if (!args.userId) return null;
   try {
-    await prisma.aiUsage.create({
+    const row = await prisma.aiUsage.create({
       data: {
         userId: args.userId,
         projectId: args.projectId ?? null,
         kind: args.kind,
         tokensIn: args.tokensIn,
-        tokensOut: args.tokensOut,
+        tokensOut: args.tokensOut ?? 0,
       },
     });
+    return row.id;
   } catch (err) {
     // Usage tracking must never break the request it measures.
     console.error("[usage] failed to log AI usage:", err);
+    return null;
+  }
+}
+
+/**
+ * Fills in the real output-token estimate on an attempt row after the AI
+ * call succeeds. Swallows its own errors — a tracking hiccup must never
+ * break the request it measures.
+ */
+export async function completeAiUsage(
+  id: string | null,
+  tokensOut: number
+): Promise<void> {
+  if (!id) return;
+  try {
+    await prisma.aiUsage.update({
+      where: { id },
+      data: { tokensOut },
+    });
+  } catch (err) {
+    console.error("[usage] failed to complete AI usage row:", err);
   }
 }
 

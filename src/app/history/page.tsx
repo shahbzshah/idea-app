@@ -8,7 +8,8 @@ import {
   type IdeaScores,
 } from "@/lib/constants";
 import { apiFetch } from "@/lib/api";
-import { Card, EmptyState, Skeleton } from "@/components/ui";
+import { Card, EmptyState, Skeleton, Spinner, toast } from "@/components/ui";
+import { usePageTitle } from "@/lib/usePageTitle";
 // --- Worker A (foundation): pipeline progress on history cards ---
 // This block is the foundation's addition; the rename/duplicate/archive/
 // delete/notes worker should build below it, not inside it.
@@ -252,7 +253,7 @@ function ProjectCard({
         </h2>
       )}
       <p className="mt-1 font-mono text-xs text-muted-foreground">
-        {project.category} ·{" "}
+        {project.category},{" "}
         {new Date(project.createdAt).toLocaleDateString()}
       </p>
 
@@ -474,6 +475,7 @@ function ProjectCard({
 // --- end Worker F addition ---
 
 export default function HistoryPage() {
+  usePageTitle("History");
   const [projects, setProjects] = useState<HistoryProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -577,10 +579,9 @@ export default function HistoryPage() {
   const totalIdeas = projects.reduce((sum, p) => sum + p.ideas.length, 0);
 
   return (
-    <main className="mx-auto w-full max-w-[1200px] px-4 pb-32 pt-10 md:px-8">
+    <div className="mx-auto w-full max-w-[1200px] px-4 pb-32 pt-6 md:px-6 md:pt-8">
       {/* Ledger header: title + real counts */}
       <header className="mb-8 border-b border-border pb-6">
-        <p className="label-caps text-primary">Ledger index</p>
         <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-2">
           <h1 className="font-serif text-4xl tracking-tight text-foreground">
             Project History
@@ -588,7 +589,7 @@ export default function HistoryPage() {
           <span className="pill bg-muted font-mono text-muted-foreground">
             {loading
               ? "Loading…"
-              : `${projects.length} generation run${projects.length === 1 ? "" : "s"} · ${totalIdeas} idea${totalIdeas === 1 ? "" : "s"}${hasMore ? "+" : ""}`}
+              : `${projects.length} generation run${projects.length === 1 ? "" : "s"}, ${totalIdeas} idea${totalIdeas === 1 ? "" : "s"}${hasMore ? "+" : ""}`}
           </span>
         </div>
       </header>
@@ -601,7 +602,7 @@ export default function HistoryPage() {
 
       {/* Search + filters in one ledger row */}
       {!loading && (
-        <div className="mx-auto mb-6 flex max-w-4xl flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="mb-6 flex w-full flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <span className="material-symbols pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[20px] text-muted-foreground">
               search
@@ -660,7 +661,7 @@ export default function HistoryPage() {
       )}
 
       {loading && (
-        <div className="mx-auto max-w-4xl space-y-6">
+        <div className="w-full space-y-6">
           {[1, 2, 3].map((n) => (
             <Card key={n}>
               <Skeleton className="mb-4 h-6 w-1/2" />
@@ -692,7 +693,7 @@ export default function HistoryPage() {
           }
         />
       )}
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="w-full space-y-6">
         {/* --- Worker F: cards now render via ProjectCard --- */}
         {visible.map((project) => (
           <ProjectCard
@@ -700,9 +701,14 @@ export default function HistoryPage() {
             project={projects.find((p) => p.id === project.id) ?? project}
             displayIdeas={project.ideas}
             onReload={reload}
-            onRemoved={(id) =>
-              setProjects((prev) => prev.filter((p) => p.id !== id))
-            }
+            onRemoved={(id) => {
+              const gone = projects.find((p) => p.id === id);
+              setProjects((prev) => prev.filter((p) => p.id !== id));
+              toast(
+                gone ? `Deleted “${gone.name}”.` : "Project deleted.",
+                "success"
+              );
+            }}
           />
         ))}
         {/* --- end Worker F addition --- */}
@@ -715,10 +721,16 @@ export default function HistoryPage() {
             disabled={loadingMore}
             onClick={loadMore}
           >
-            {loadingMore ? "Loading…" : "Load more"}
+            {loadingMore ? (
+              <span className="inline-flex items-center gap-2">
+                <Spinner className="h-3.5 w-3.5" /> Loading…
+              </span>
+            ) : (
+              "Load more"
+            )}
           </button>
         </div>
       )}
-    </main>
+    </div>
   );
 }

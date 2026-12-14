@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { aiErrorMessage, chat, getModel } from "@/lib/ai";
-import { estimateTokens, logAiUsage } from "@/lib/usage";
+import { checkAiQuota } from "@/lib/ai-quota";
+import { completeAiUsage, estimateTokens, logAiUsage } from "@/lib/usage";
 import { snapshotDocVersion } from "@/lib/docgen";
 
 export const runtime = "nodejs";
@@ -89,6 +90,14 @@ export async function POST(req: Request) {
   const auth = await requireUser(req);
   if ("response" in auth) return auth.response;
 
+  // Cost cap (fixplan finding 5): gate BEFORE the AI call.
+  if (!(await checkAiQuota(auth.user.id))) {
+    return NextResponse.json(
+      { error: "Daily AI quota exceeded." },
+      { status: 429 }
+    );
+  }
+
   const { projectId, ideaId, message } = await req.json().catch(() => ({}));
   if (!projectId || !ideaId || !message || typeof message !== "string") {
     return NextResponse.json(
@@ -121,12 +130,24 @@ export async function POST(req: Request) {
     // ignore
   }
 
+  // Same language everywhere: the chat sees the saved refined brief and
+  // the locked stack, so its answers never contradict the Docs or the
+  // Living Idea panel.
+  const briefDoc = await prisma.document
+    .findUnique({ where: { ideaId_kind: { ideaId: idea.id, kind: "REFINED_BRIEF" } } })
+    .catch(() => null);
   const context = [
     `App idea: ${idea.title}`,
     `Current pitch: ${idea.pitch}`,
     `Current features: ${features.length ? features.join("; ") : "(none yet)"}`,
     `Target audience: ${idea.targetAudience}`,
     `Monetization: ${idea.monetization ?? "(undecided)"}`,
+    idea.project.stackLock
+      ? `\nLocked tech stack (do not contradict): ${idea.project.stackLock}`
+      : "",
+    briefDoc?.content?.trim()
+      ? `\nSaved refined brief (canonical — keep consistent with this):\n${briefDoc.content.slice(0, 3000)}`
+      : "",
     idea.project.preferences
       ? `\nMarket analysis:\n${idea.project.preferences}`
       : "",
@@ -155,6 +176,20 @@ export async function POST(req: Request) {
     console.error("[refine/chat] failed to persist user message:", err);
   }
 
+  // F5: log the attempt BEFORE the AI call — a killed call still counts
+  // against the daily quota. tokensOut is filled in after success.
+  const attemptId = await logAiUsage({
+    userId: auth.user.id,
+    projectId,
+    kind: "refine",
+    tokensIn: estimateTokens(
+      SYSTEM_PROMPT.length +
+        context.length +
+        message.length +
+        history.reduce((sum, m) => sum + (m.content?.length ?? 0), 0)
+    ),
+  });
+
   // Same failure as /api/refine/draft: an uncaught AI throw used to 500
   // with an EMPTY body, so the client could only show "Something went
   // wrong." Return a real JSON error naming the outage instead.
@@ -175,26 +210,15 @@ export async function POST(req: Request) {
           })),
         { role: "user", content: message.slice(0, 4000) },
       ] as any,
-      { temperature: 0.6, maxTokens: 2048 }
+      { temperature: 0.6, maxTokens: 2048, userId: auth.user.id }
     );
   } catch (err) {
     console.error("[refine/chat] AI call failed:", err);
     return NextResponse.json({ error: aiErrorMessage(err) }, { status: 502 });
   }
 
-  // Track NVIDIA token consumption (estimated — the API returns no usage).
-  await logAiUsage({
-    userId: auth.user.id,
-    projectId,
-    kind: "refine",
-    tokensIn: estimateTokens(
-      SYSTEM_PROMPT.length +
-        context.length +
-        message.length +
-        history.reduce((sum, m) => sum + (m.content?.length ?? 0), 0)
-    ),
-    tokensOut: estimateTokens(reply.length),
-  });
+  // Fill in the output-token estimate on the attempt row (F5).
+  await completeAiUsage(attemptId, estimateTokens(reply.length));
 
   // Extract the ```update block, apply it, and strip just the block from the
   // reply. A ```brief block (anywhere in the reply) saves/updates the Refined
@@ -202,6 +226,7 @@ export async function POST(req: Request) {
   let cleaned = reply;
   let updatedIdea: any = null;
   let briefSaved = false;
+  let savedBriefContent: string | null = null;
   // M21: the fields the update block actually applied — returned to the
   // client so the decisions log doesn't depend on parsing persisted messages.
   let appliedUpdates: string[] = [];
@@ -217,6 +242,7 @@ export async function POST(req: Request) {
       update: { content: briefContent },
     });
     briefSaved = true;
+    savedBriefContent = briefContent;
     cleaned = cleaned.replace(briefMatch[0], "").trim();
   }
 
@@ -332,8 +358,9 @@ export async function POST(req: Request) {
   return NextResponse.json({
     reply: cleaned,
     briefSaved,
+    brief: savedBriefContent,
     appliedUpdates,
-    model: await getModel(),
+    model: await getModel(auth.user.id),
     idea: updatedIdea
       ? {
           id: updatedIdea.id,

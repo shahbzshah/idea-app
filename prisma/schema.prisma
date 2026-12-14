@@ -19,6 +19,7 @@ model User {
   scoreHistories OpportunityScoreHistory[]
   projects     Project[]
   isAdmin      Boolean   @default(false)
+  aiConfig     UserAiConfig?
   resetTokens  PasswordResetToken[]
 }
 
@@ -46,6 +47,8 @@ model Project {
   archivedAt   DateTime?      // set when the project is archived
   notes        String?        @db.Text
   decisions    String?        // JSON array of applied refine decisions — persists the decisions log
+  coverageOverrides String?   // JSON object { "<versionKey>": { "<feature>": boolean } } — Stitch coverage audit ticks
+  coverageAi       String?    // JSON object { "<versionKey>": { "<featureIndex>": {covered,matchedFile,reason} } } — persisted AI coverage results
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   ideas        Idea[]
@@ -90,6 +93,14 @@ model StitchPrompt {
   style       String
   components  String // JSON array
   platform    String
+  // Auto-generation idempotency: generationKey = hash(prompt+device) of the
+  // last completed SDK generation; stitchProjectId is the Stitch-side
+  // project; generatedBatchId links the imported Upload batch.
+  stitchProjectId  String?
+  generationKey    String?
+  generatedBatchId String?
+  generatedAt      DateTime?
+  generatingAt     DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -130,6 +141,21 @@ model DocumentVersion {
   createdAt  DateTime @default(now())
 
   @@index([documentId, version])
+}
+
+// Per-user AI provider choice (BYOK OpenAI-compatible endpoint). The
+// API key is stored AES-256-GCM encrypted (see lib/settings).
+model UserAiConfig {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider  String   @default("nvidia") // nvidia (shared app key) | openai (own key/endpoint)
+  baseUrl   String?
+  apiKeyEnc String?
+  stitchKeyEnc String? // user's own Stitch API key (encrypted), for the auto-generation hand
+  model     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model AiUsage {
@@ -343,7 +369,7 @@ model IdeaVersion {
 
 model ShareToken {
   id        String    @id @default(cuid())
-  token     String    @unique @default(cuid())
+  token     String    @unique
   projectId String?
   project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   ideaId    String?
@@ -355,7 +381,7 @@ model ShareToken {
 
 model PasswordResetToken {
   id        String   @id @default(cuid())
-  token     String   @unique @default(cuid())
+  token     String   @unique
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime

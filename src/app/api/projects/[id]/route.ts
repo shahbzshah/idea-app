@@ -9,7 +9,16 @@ export const dynamic = "force-dynamic";
 async function ownedProject(userId: string, id: string) {
   return prisma.project.findFirst({
     where: { id, userId },
-    select: { id: true, name: true, stackLock: true, decisions: true, techDecisions: true, platform: true },
+    select: {
+      id: true,
+      name: true,
+      stackLock: true,
+      decisions: true,
+      techDecisions: true,
+      platform: true,
+      coverageOverrides: true,
+      coverageAi: true,
+    },
   });
 }
 
@@ -60,6 +69,8 @@ export async function PATCH(
       archivedAt?: Date | null;
       decisions?: string | null;
       techDecisions?: string | null;
+      coverageOverrides?: string | null;
+      coverageAi?: string | null;
       platform?: string | null;
     } = {};
 
@@ -178,9 +189,58 @@ export async function PATCH(
       }
     }
 
+    // Stitch coverage-audit ticks — JSON object { versionKey: { feature: bool } }.
+    // Shared per project (not per browser) so the audit means the same thing
+    // for everyone who opens this design version.
+    if ("coverageOverrides" in body) {
+      const raw = body.coverageOverrides;
+      if (raw === null) {
+        data.coverageOverrides = null;
+      } else {
+        const str = String(raw);
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(str);
+        } catch {
+          return NextResponse.json(
+            { error: "coverageOverrides must be a JSON object string." },
+            { status: 400 }
+          );
+        }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          return NextResponse.json(
+            { error: "coverageOverrides must be a JSON object string." },
+            { status: 400 }
+          );
+        }
+        data.coverageOverrides = str.slice(0, 20000);
+      }
+    }
+
+    // Stitch AI coverage results — JSON { versionKey: { featureIndex: {...} } }.
+    // Kept server-side so the audit still reads "Auto-matched" after a refresh.
+    if ("coverageAi" in body) {
+      const raw = body.coverageAi;
+      if (raw === null) {
+        data.coverageAi = null;
+      } else {
+        const str = String(raw);
+        try {
+          const parsed = JSON.parse(str);
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+        } catch {
+          return NextResponse.json(
+            { error: "coverageAi must be a JSON object string." },
+            { status: 400 }
+          );
+        }
+        data.coverageAi = str.slice(0, 20000);
+      }
+    }
+
     if (Object.keys(data).length === 0) {
       return NextResponse.json(
-        { error: "No updatable field provided (name, notes, archived, stackLock, decisions, techDecisions, platform)." },
+        { error: "No updatable field provided (name, notes, archived, stackLock, decisions, techDecisions, platform, coverageOverrides, coverageAi)." },
         { status: 400 }
       );
     }

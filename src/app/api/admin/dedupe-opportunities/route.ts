@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { verifyCronAuth } from "@/lib/cron-auth";
+import { requireUser, isAdminUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/admin/dedupe-opportunities — one-shot duplicate cleanup.
- * Auth: same cron auth as the watchlist job (CRON_SECRET bearer or Ed25519
- * body-bound signature). Body: { confirm: true }
+ * Auth: the daily cron job's signature (CRON_SECRET bearer or Ed25519
+ * body-bound signature), OR a signed-in admin session. This keeps the cron
+ * working while making sure a human can't wipe data with just the
+ * Settings-readable CRON_SECRET — admin session + isAdmin is required for
+ * that path. Body: { confirm: true }
  *
  * Cause: before the scan/watchlist write paths gained dedupe, every
  * re-scan — including the daily watchlist cron — created a fresh
@@ -20,8 +24,20 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: Request) {
   const rawBody = await req.text();
+  // Auth: the daily cron signature, OR a signed-in admin session. This
+  // keeps the cron working while a human needs admin access to run the
+  // destructive route (not just the Settings-readable secret).
   if (!(await verifyCronAuth(req, rawBody))) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    const auth = await requireUser(req, { allowBypass: false });
+    if ("response" in auth) {
+      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    }
+    if (!(await isAdminUser(auth.user.id, auth.user.email))) {
+      return NextResponse.json(
+        { error: "Admin access required." },
+        { status: 403 }
+      );
+    }
   }
 
   let body: { confirm?: boolean };

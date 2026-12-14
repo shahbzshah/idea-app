@@ -89,10 +89,12 @@ its own commit so any of them reverts without touching the others.
 
 ## Open question for the owner
 
-**Finding 4, step 1:** where does the watchlist cron actually run (GitHub
-Action, a separate repo, a Vercel cron) and is it already on the body-bound
-Ed25519 signature format? This gates deleting the legacy branch in
-`cron-auth.ts`.
+**Finding 4, step 1 — RESOLVED 2026-12-08:** the watchlist cron runs on the
+owner's own bot machine (not Vercel, not an external cron), daily, calling
+the watchlist endpoint in batches of 2 keywords. All 10 senders sign the
+body-bound Ed25519 format (timestamp + method + path + SHA-256(body));
+nothing signs timestamp-only, so the legacy branch in `cron-auth.ts:43-49`
+is safe to delete — still awaiting the owner's go-ahead to do it.
 
 ## Effort estimate
 

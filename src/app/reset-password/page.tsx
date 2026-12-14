@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function ResetPasswordPage() {
   const params = useSearchParams();
   const router = useRouter();
+  usePageTitle("Reset password");
   const token = params.get("token") ?? "";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -16,6 +18,11 @@ export default function ResetPasswordPage() {
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (status) statusRef.current?.focus();
+  }, [status]);
 
   async function submit() {
     if (password.length < 10) {
@@ -49,7 +56,7 @@ export default function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-8">
+      <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-8">
         <div className="mb-6 text-center">
           <p className="font-serif text-3xl font-medium tracking-tight text-foreground">
             Ideas App
@@ -73,12 +80,12 @@ export default function ResetPasswordPage() {
           Your data is owner-scoped — you only see your own projects.
         </p>
         </Card>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-8">
+    <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-8">
       <div className="mb-6 text-center">
         <p className="font-serif text-3xl font-medium tracking-tight text-foreground">
           Ideas App
@@ -111,46 +118,70 @@ export default function ResetPasswordPage() {
           </div>
         ) : (
           <>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="New password (min 10 characters)"
-                className="input-paper min-h-[44px] w-full pr-11"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+            <div>
+              <label
+                htmlFor="reset-password"
+                className="label-caps mb-1.5 block text-muted-foreground"
               >
-                <span className="material-symbols text-[20px]">
-                  {showPassword ? "visibility_off" : "visibility"}
-                </span>
-              </button>
+                New password
+              </label>
+              <div className="relative">
+                <input
+                  id="reset-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="New password (min 10 characters)"
+                  aria-invalid={status ? true : undefined}
+                  aria-describedby={status ? "reset-hint reset-error" : "reset-hint"}
+                  className="input-paper min-h-[44px] w-full pr-11"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                >
+                  <span className="material-symbols text-[20px]">
+                    {showPassword ? "visibility_off" : "visibility"}
+                  </span>
+                </button>
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p id="reset-hint" className="text-xs text-muted-foreground">
               At least 10 characters.
             </p>
-            <div className="relative">
-              <input
-                type={showConfirm ? "text" : "password"}
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                placeholder="Confirm new password"
-                className="input-paper min-h-[44px] w-full pr-11"
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirm((v) => !v)}
-                aria-label={showConfirm ? "Hide password" : "Show password"}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+            <div>
+              <label
+                htmlFor="reset-confirm"
+                className="label-caps mb-1.5 block text-muted-foreground"
               >
-                <span className="material-symbols text-[20px]">
-                  {showConfirm ? "visibility_off" : "visibility"}
-                </span>
-              </button>
+                Confirm password
+              </label>
+              <div className="relative">
+                <input
+                  id="reset-confirm"
+                  type={showConfirm ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  placeholder="Confirm new password"
+                  aria-invalid={status ? true : undefined}
+                  aria-describedby={status ? "reset-error" : undefined}
+                  className="input-paper min-h-[44px] w-full pr-11"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm((v) => !v)}
+                  aria-label={showConfirm ? "Hide password" : "Show password"}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                >
+                  <span className="material-symbols text-[20px]">
+                    {showConfirm ? "visibility_off" : "visibility"}
+                  </span>
+                </button>
+              </div>
             </div>
             <Button
               onClick={submit}
@@ -160,7 +191,13 @@ export default function ResetPasswordPage() {
               Reset password
             </Button>
             {status && (
-              <p className="flex items-start gap-2 text-sm text-destructive">
+              <p
+                ref={statusRef}
+                id="reset-error"
+                role="alert"
+                tabIndex={-1}
+                className="flex items-start gap-2 text-sm text-destructive"
+              >
                 <span className="material-symbols mt-0.5 shrink-0 text-[18px]">error</span>
                 {status}
               </p>
@@ -171,6 +208,6 @@ export default function ResetPasswordPage() {
           Your data is owner-scoped — you only see your own projects.
         </p>
       </Card>
-    </main>
+    </div>
   );
 }

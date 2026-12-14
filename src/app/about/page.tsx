@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function AboutPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12">
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12">
       <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-primary">
         ← Back to Hunter
       </Link>
@@ -23,7 +23,7 @@ export default function AboutPage() {
       <div className="mt-8 flex flex-col gap-4">
         <Card label="What it is">
           <p className="text-sm leading-relaxed text-foreground">
-            Scan real Play Store apps and rank the underrated ones, sharpen the
+            Scan Play Store apps and rank the underrated ones, sharpen the
             pick into an idea by chatting with AI, design it in Google Stitch,
             generate up to 19 specification documents from the idea and the designs,
             and export the whole pack as a zip — or push it straight to GitHub
@@ -33,7 +33,7 @@ export default function AboutPage() {
         </Card>
         <Card label="Who it is for">
           <p className="text-sm leading-relaxed text-foreground">
-            Independent builders who want to find a real gap in the Play Store
+            Independent builders who want to find a gap in the Play Store
             and go from that gap to a buildable specification without writing
             the paperwork by hand. One account, one pipeline; every account
             only ever sees its own projects.
@@ -69,6 +69,6 @@ export default function AboutPage() {
       <p className="mt-8 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
         Last updated 28 November 2026
       </p>
-    </main>
+    </div>
   );
 }

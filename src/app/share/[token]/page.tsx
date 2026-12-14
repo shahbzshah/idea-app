@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { DOC_KINDS } from "@/lib/constants";
 
@@ -218,6 +219,20 @@ async function loadShare(token: string): Promise<ShareData | null> {
   };
 }
 
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}): Promise<Metadata> {
+  const { token } = await params;
+  const data = await loadShare(token);
+  if (!data) return { title: "Shared idea — Ideas App" };
+  return {
+    title: `${data.projectName} — Ideas App`,
+    description: `Shared dossier: ${data.docs.length} document${data.docs.length === 1 ? "" : "s"} from Ideas App.`,
+  };
+}
+
 export default async function SharePage({
   params,
 }: {
@@ -230,7 +245,7 @@ export default async function SharePage({
   const { projectName, idea, docs } = data;
 
   return (
-    <main id="top" className="mx-auto max-w-[1200px] px-4 py-10 md:px-8 md:py-16">
+    <div id="top" className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-16">
       {/* Masthead */}
       <header className="mb-10 border-b border-border pb-8 text-center">
         <p className="label-caps mb-3 text-primary">Shared from Ideas App</p>
@@ -239,7 +254,7 @@ export default async function SharePage({
         </h1>
         <div className="mt-4 flex items-center justify-center gap-2">
           <span className="pill border border-border bg-muted text-muted-foreground">
-            Public dossier · read-only
+            Public dossier, read-only
           </span>
           <span className="pill border border-border bg-muted text-muted-foreground">
             {docs.length} document{docs.length === 1 ? "" : "s"}
@@ -272,7 +287,7 @@ export default async function SharePage({
       {/* Approved idea */}
       {idea ? (
         <section id="idea" className="card-elevated mb-8 scroll-mt-24 overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-border bg-card-elevated px-6 py-4 md:px-8">
+          <div className="flex items-center justify-between gap-3 border-b border-border bg-card-elevated px-6 py-4 md:px-6">
             <p className="label-caps text-muted-foreground">
               The approved idea
             </p>
@@ -331,7 +346,7 @@ export default async function SharePage({
         </section>
       ) : (
         <section id="idea" className="card-paper mb-8 scroll-mt-24 overflow-hidden">
-          <div className="border-b border-border bg-card-elevated px-6 py-4 md:px-8">
+          <div className="border-b border-border bg-card-elevated px-6 py-4 md:px-6">
             <p className="label-caps text-muted-foreground">
               The approved idea
             </p>
@@ -364,7 +379,7 @@ export default async function SharePage({
           <div className="space-y-6">
             {docs.map((doc, i) => (
               <article key={doc.kind} id={`doc-${doc.kind}`} className="card-paper scroll-mt-24 overflow-hidden">
-                <div className="flex items-center justify-between gap-3 border-b border-border bg-card-elevated px-6 py-4 md:px-8">
+                <div className="flex items-center justify-between gap-3 border-b border-border bg-card-elevated px-6 py-4 md:px-6">
                   <p className="label-caps text-primary">{doc.label}</p>
                   <span className="pill border border-border bg-muted font-mono text-muted-foreground">
                     Doc {String(i + 1).padStart(2, "0")}
@@ -412,6 +427,6 @@ export default async function SharePage({
         <span className="material-symbols text-[18px]">arrow_upward</span>
         Back to top
       </a>
-    </main>
+    </div>
   );
 }

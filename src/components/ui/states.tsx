@@ -81,7 +81,20 @@ export function ErrorState({
 }
 
 /**
- * Subtle loading state: a thin pulsing progress bar plus a mono label.
+ * Circular spinner (aria-hidden; pair with a visible or sr-only label).
+ * Size via className, e.g. `h-4 w-4` inline or `h-8 w-8` standalone.
+ */
+export function Spinner({ className = "h-8 w-8" }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={`inline-block shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent ${className}`}
+    />
+  );
+}
+
+/**
+ * Loading state: centered spinner plus a mono label, announced politely.
  * Reserve the same space as the content it replaces to avoid layout shift.
  */
 export function LoadingState({
@@ -92,12 +105,10 @@ export function LoadingState({
   className?: string;
 }) {
   return (
-    <div className={`px-6 py-10 ${className}`} aria-live="polite">
-      <div className="mx-auto max-w-md">
-        <div className="h-1 overflow-hidden rounded-full bg-muted">
-          <div className="h-full w-1/3 animate-pulse rounded-full bg-primary" />
-        </div>
-        <p className="mt-3 text-center font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+    <div className={`px-6 py-10 ${className}`} role="status" aria-live="polite">
+      <div className="flex flex-col items-center gap-3">
+        <Spinner />
+        <p className="text-center font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
           {label}
         </p>
       </div>

@@ -115,11 +115,10 @@ export default function middleware(req: NextRequest) {
   // hunter pages. /login, /register, /_next/*, /fonts/* and /favicon.ico are
   // excluded by the matcher above, so anything reaching here needs a session.
   //
-  // NOTE (2026-11-28): this file MUST stay at the repo root, where Next.js
-  // ignores it while src/app exists — moving it to src/ breaks the Vercel
-  // build (verified: two failed deploys, success after moving it back).
-  // The login gate that actually runs lives in src/lib/auth.ts requireUser;
-  // the dev login bypass (DEV_NO_AUTH_UNTIL) lives there too.
+  // NOTE: with src/app present, Next.js only loads src/middleware.ts, so this
+  // file lives in src/ — the root copy is ignored and must not be re-added.
+  // This was dead at the repo root until the stale vercel.json services/
+  // rewrite config (removed) was blocking the Vercel build.
   if (!req.cookies.get(COOKIE_NAME)?.value) {
     return NextResponse.redirect(new URL("/login", req.url));
   }

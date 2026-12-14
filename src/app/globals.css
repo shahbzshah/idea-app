@@ -27,66 +27,82 @@
   user-select: none;
 }
 
-/* Telemetry OS design system (Megah's Stitch redesign, 2026-11-11).
-   Warm paper canvas, graphite ink, rust signal, Newsreader / Inter /
-   JetBrains Mono. Depth comes from hairlines and tonal contrast, not blur. */
+/* Smoke & Volt design system (owner's Stitch sample, 2026-12-11).
+   Smoke-grey canvas, electric-lime primary, amber/emerald accents.
+   Red Hat Text / Instrument Sans / Spline Sans Mono (wired in layout.tsx
+   under the same --font-serif/--font-sans/--font-mono variables).
+   Depth comes from 1px hairlines and tonal layering, not blur. */
 :root {
-  --background: #fdf8f5;
-  --foreground: #1c1b19;
+  /* Native scrollbars, selects and date pickers follow the theme. */
+  color-scheme: light;
+  /* Neutral paper, not a tinted off-white: the palette is smoke grey, so a
+     warm/lavender canvas contradicted it and read as cream. */
+  --background: #f7f7f8;
+  --foreground: #1a1b22;
   --card: #ffffff;
-  --card-foreground: #1c1b19;
+  --card-foreground: #1a1b22;
   --card-elevated: #ffffff;
   --popover: #ffffff;
-  --popover-foreground: #1c1b19;
-  --primary: #c84528;
-  --primary-hover: #b83a20;
-  --primary-foreground: #fff6f4;
-  --secondary: #f7f3ef;
-  --secondary-foreground: #1c1b19;
-  --muted: #f2ede9;
-  --muted-foreground: #59413c;
-  --accent: #f2ede9;
-  --accent-foreground: #1c1b19;
+  --popover-foreground: #1a1b22;
+  --primary: #416900;
+  --primary-hover: #375c00;
+  --primary-foreground: #ffffff;
+  --secondary: #ececed;
+  --secondary-foreground: #1a1b22;
+  --muted: #f1f1f3;
+  --muted-foreground: #43444c;
+  --accent: #ececed;
+  --accent-foreground: #1a1b22;
   --destructive: #ba1a1a;
   --destructive-foreground: #ffffff;
-  --border: #e6e1d8;
-  --input: #e6e1d8;
-  --ring: #c84528;
-  --score-high: #2e7d32;
-  --score-medium: #d97706;
-  --score-low: #c84528;
-  --radius: 0.25rem;
-  --shadow-card: 0 1px 2px rgba(26, 25, 23, 0.06), 0 4px 12px rgba(26, 25, 23, 0.04);
-  --shadow-drawer: -4px 0 24px -4px rgba(26, 25, 23, 0.08), -2px 0 8px -2px rgba(26, 25, 23, 0.04);
+  --border: #e3e3e6;
+  /* Form-control boundaries need 3:1 against the page/card (WCAG 1.4.11).
+     Decorative hairlines keep the lighter --border. All line colors are
+     neutral greys (owner: no green-tinted lines). */
+  --input: #75777f;
+  --ring: #416900;
+  --score-high: #006c49;
+  --score-medium: #a63c00;
+  --score-low: #ba1a1a;
+  /* Owner decision: one 8px corner radius across the app. */
+  --radius: 0.5rem;
+  --shadow-card: 0 1px 2px rgba(26, 27, 34, 0.06), 0 4px 12px rgba(26, 27, 34, 0.04);
+  --shadow-drawer: -4px 0 24px -4px rgba(26, 27, 34, 0.14), -2px 0 8px -2px rgba(26, 27, 34, 0.08);
 }
 
 .dark {
-  --background: #1c1b19;
-  --foreground: #f5f0ec;
-  --card: #262422;
-  --card-foreground: #f5f0ec;
-  --card-elevated: #2e2b28;
-  --popover: #262422;
-  --popover-foreground: #f5f0ec;
-  --primary: #c84528;
-  --primary-hover: #d06540;
-  --primary-foreground: #fff6f4;
-  --secondary: #2e2b28;
-  --secondary-foreground: #f5f0ec;
-  --muted: #2e2b28;
-  --muted-foreground: #b0a89e;
-  --accent: #2e2b28;
-  --accent-foreground: #f5f0ec;
-  --destructive: #e57368;
-  --destructive-foreground: #ffffff;
-  --border: #3d3835;
-  --input: #3d3835;
-  --ring: #c84528;
-  --score-high: #4caf7d;
-  --score-medium: #d97706;
-  --score-low: #e57368;
+  color-scheme: dark;
+  --background: #12131a;
+  --foreground: #e3e1ec;
+  --card: #1e1f26;
+  --card-foreground: #e3e1ec;
+  --card-elevated: #292931;
+  --popover: #292931;
+  --popover-foreground: #e3e1ec;
+  /* Electric lime works as both fill (dark ink on it) and text on the
+     smoke surfaces; hover deepens to the primary-container lime. */
+  --primary: #9ee939;
+  --primary-hover: #84cc16;
+  --primary-foreground: #1f3700;
+  --secondary: #292931;
+  --secondary-foreground: #e3e1ec;
+  --muted: #1a1b22;
+  --muted-foreground: #aaaab5;
+  --accent: #292931;
+  --accent-foreground: #e3e1ec;
+  --destructive: #ffb4ab;
+  --destructive-foreground: #690005;
+  --border: #33343c;
+  /* Lightened control boundary: 3:1 against card and card-elevated. */
+  --input: #8a8b93;
+  --ring: #9ee939;
+  --score-high: #5fedb0;
+  /* Lightened from the DS amber #ff671a: as small text on a 15% tint over
+     card-elevated it measured 4.05:1; #ff9e66 clears 5.2:1 there. */
+  --score-medium: #ff9e66;
+  --score-low: #ffb4ab;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-drawer: -4px 0 24px -4px rgba(0, 0, 0, 0.4);
+  --shadow-drawer: -4px 0 24px -4px rgba(0, 0, 0, 0.45);
 }
 
 @theme inline {
@@ -116,13 +132,15 @@
   --color-score-low: var(--score-low);
 
   --font-sans: var(--font-sans);
-  --font-serif: var(--font-serif);
+  /* One family: the heading slot renders the same Instrument Sans stack.
+     Kept under the `font-serif` utility so existing markup does not churn. */
+  --font-serif: var(--font-sans);
   --font-mono: var(--font-mono);
 
-  --radius-sm: 0.125rem;
+  --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
   --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
+  --radius-xl: 0.5rem;
 }
 
 @layer base {
@@ -134,7 +152,12 @@
   }
   ::selection {
     background: var(--primary);
-    color: #fff;
+    color: var(--primary-foreground);
+  }
+  /* One visible keyboard focus ring for every interactive element. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   /* Telemetry numbers align in tables (JetBrains Mono, tabular). */
   .font-mono {
@@ -175,7 +198,7 @@
     @apply inline-flex items-center justify-center gap-2 rounded-lg bg-transparent px-4 py-2.5 text-sm font-medium text-destructive border border-destructive/50 transition-colors hover:bg-destructive/10 disabled:opacity-50;
   }
   .input-paper {
-    @apply w-full rounded-md border border-input bg-card-elevated px-3.5 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none;
+    @apply w-full rounded-md border border-input bg-card-elevated px-3.5 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground;
     height: 44px;
   }
   .pill {
@@ -199,6 +222,19 @@
   }
   .switch-telemetry[data-on="true"] > span {
     transform: translateX(13px);
+  }
+
+  /* Page shell + section rhythm. Every page uses these two so the outer
+     padding and the gap between sections cannot drift page by page. */
+  .page-shell {
+    @apply mx-auto w-full max-w-[1580px] px-4 md:px-6;
+  }
+  .page-stack {
+    @apply flex flex-col gap-6;
+  }
+  /* Card interior padding, owned in one place instead of per call site. */
+  .card-pad {
+    @apply p-4 sm:p-5;
   }
 
   /* Public share page document body — rendered markdown in editorial style. */
@@ -234,6 +270,27 @@
   }
   .share-doc-body pre code {
     @apply bg-transparent p-0 text-[0.8125rem] leading-relaxed;
+  }
+}
+
+/* Reduced motion: honour the OS setting. Spinners keep a slow rotation so a
+   pending state is still visible; everything decorative stops. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-spin {
+    animation-duration: 1.2s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .animate-ping,
+  .animate-pulse {
+    animation: none !important;
   }
 }
 

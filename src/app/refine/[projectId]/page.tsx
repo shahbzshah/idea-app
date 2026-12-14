@@ -10,9 +10,12 @@ import {
   readJson,
 } from "@/lib/api";
 import { useEscapeClose } from "@/lib/shortcuts";
+import { useFocusTrap } from "@/lib/useFocusTrap";
+import { usePageTitle } from "@/lib/usePageTitle";
 import QuotaIndicator from "@/components/QuotaIndicator";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { timeAgo } from "@/lib/hunter/ui";
-import { Card, EmptyState, Expander, Modal, toast } from "@/components/ui";
+import { Card, EmptyState, Expander, Modal, Spinner, toast } from "@/components/ui";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -85,6 +88,7 @@ export default function RefinePage({ params }: { params: { projectId: string } }
   const { projectId } = params;
 
   const [idea, setIdea] = useState<IdeaSnapshot | null>(null);
+  usePageTitle(idea ? `Refine — ${idea.title}` : "Refine");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -126,6 +130,13 @@ export default function RefinePage({ params }: { params: { projectId: string } }
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [versionsError, setVersionsError] = useState("");
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  // Chat lives in a floating overlay opened from a compact search-style
+  // bar; the page column shows a latest-exchange preview instead.
+  const [chatOpen, setChatOpen] = useState(false);
+  const chatPanelRef = useRef<HTMLElement | null>(null);
+  useFocusTrap(chatOpen, chatPanelRef, () => setChatOpen(false));
+  // Version id awaiting confirmation (replaces window.confirm).
+  const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
   const versionsLoadedRef = useRef(false);
   // Item 9: project-wide AI token usage, shown muted in the header.
   const [tokensUsed, setTokensUsed] = useState<string | null>(null);
@@ -378,7 +389,12 @@ export default function RefinePage({ params }: { params: { projectId: string } }
         // The AI update created a new snapshot — refresh history if open.
         if (versionsLoadedRef.current) loadVersions();
       }
-      if (data.briefSaved) setBriefUpdatedAt(new Date().toISOString());
+      if (data.briefSaved) {
+        setBriefUpdatedAt(new Date().toISOString());
+        // Keep the brief panel in sync with what the server just saved —
+        // previously only the timestamp moved and the text stayed stale.
+        if (typeof data.brief === "string") setBriefContent(data.brief);
+      }
       // M21-client: build the decisions log from the response's
       // `appliedUpdates` — no parsing of persisted messages.
       if (Array.isArray(data.appliedUpdates) && data.appliedUpdates.length > 0) {
@@ -438,6 +454,8 @@ export default function RefinePage({ params }: { params: { projectId: string } }
       if (!res.ok) throw new Error(data.error || "Could not save the pitch.");
       setIdea((prev) => (prev ? { ...prev, pitch: data.idea.pitch } : prev));
       setEditingPitch(false);
+      // The pitch branch snapshots a version — keep History in sync too.
+      if (versionsLoadedRef.current) loadVersions();
     } catch (err) {
       setPitchError(err instanceof Error ? err.message : "Could not save the pitch.");
     } finally {
@@ -504,13 +522,6 @@ export default function RefinePage({ params }: { params: { projectId: string } }
   // state first, so a restore is itself undoable.
   async function restoreVersion(versionId: string) {
     if (!ideaId || restoringId) return;
-    if (
-      !window.confirm(
-        "Restore this version? The current idea is saved to history first, so you can undo."
-      )
-    ) {
-      return;
-    }
     setRestoringId(versionId);
     setVersionsError("");
     try {
@@ -525,6 +536,26 @@ export default function RefinePage({ params }: { params: { projectId: string } }
       setIdeaJustUpdated(true);
       toast("Idea updated from your chat", "success");
       setTimeout(() => setIdeaJustUpdated(false), 2500);
+      // Re-sync the rest of the page to the restored point: decisions made
+      // after this snapshot are undone, and the brief panel re-reads the
+      // saved brief from the server instead of showing pre-restore text.
+      const restoredVersion = versions?.find((v) => v.id === versionId);
+      if (restoredVersion) {
+        setDecisions((prev) =>
+          prev.filter((d) => (d.createdAt ?? "") <= restoredVersion.createdAt)
+        );
+      }
+      try {
+        const docsRes = await apiFetch(`/api/docs?ideaId=${ideaId}`);
+        const dd = (await readJson(docsRes)) ?? {};
+        const brief = ((dd as { docs?: Array<{ kind: string; content: string; updatedAt: string }> }).docs ?? []).find(
+          (x) => x.kind === "REFINED_BRIEF"
+        );
+        setBriefContent(brief?.content ?? null);
+        setBriefUpdatedAt(brief?.updatedAt ?? null);
+      } catch {
+        /* the idea itself already restored; brief panel reconciles on reload */
+      }
       // The restore created a new "before restore" snapshot — refresh the list.
       versionsLoadedRef.current = false;
       setVersions(null);
@@ -537,16 +568,9 @@ export default function RefinePage({ params }: { params: { projectId: string } }
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 py-4 md:px-8 md:py-6">
-      <Link
-        href="/"
-        className="inline-flex w-fit items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m15 18-6-6 6-6" />
-        </svg>
-        Back to Hunter
-      </Link>
+    <div className="flex w-full flex-col gap-4 px-4 py-6 md:px-6 md:py-8">
+      {/* The "Back to Hunter" link lives in the header's project strip, so
+          this page does not repeat it. */}
       {/* M16: page-level load errors render inline — the workspace stays. */}
       {error && (
         <div
@@ -570,7 +594,7 @@ export default function RefinePage({ params }: { params: { projectId: string } }
       <section className="rounded-md border border-border bg-card p-5 md:p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0 space-y-2">
-            <span className="label-caps text-primary">Spec Refinement</span>
+            <span className="label-caps text-primary">Spec refinement</span>
             <h1 className="break-words font-serif text-3xl font-medium tracking-tight md:text-4xl">
               Refine Brief: {idea?.title ?? "Loading…"}
             </h1>
@@ -603,8 +627,8 @@ export default function RefinePage({ params }: { params: { projectId: string } }
           </div>
           <div className="flex shrink-0 flex-col items-start gap-2 md:items-end">
             <span className="inline-flex items-center gap-2 rounded-md border border-primary/30 bg-primary/10 px-3 py-1.5 font-mono text-[11px] text-primary">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
-              Stage 2 of 5 · Refining Feature Scope &amp; Positioning
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              Stage 2 of 5
             </span>
             {ideaJustUpdated && (
               <span className="inline-flex items-center gap-2 rounded-md border border-score-high/30 bg-score-high/10 px-3 py-1.5 font-mono text-[11px] text-score-high">
@@ -617,9 +641,99 @@ export default function RefinePage({ params }: { params: { projectId: string } }
       </section>
 
       {/* Two-pane workspace */}
-      <div className="grid grid-cols-1 items-start gap-6 pb-10 min-[900px]:grid-cols-12">
-        {/* LEFT — chat */}
-        <section className="card-paper flex h-[70dvh] flex-col overflow-hidden md:h-[72dvh] min-[900px]:col-span-7 min-[900px]:h-[calc(100dvh-140px)] min-[900px]:min-h-[600px]">
+      <div className="grid grid-cols-1 items-stretch gap-4 pb-6 min-[900px]:grid-cols-12">
+        {/* LEFT — compact chat bar + latest exchange; full chat floats on click */}
+        <div className="flex h-full min-h-0 flex-col gap-4 min-[900px]:col-span-7">
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={chatOpen}
+            className="card-paper flex w-full items-center gap-3 rounded-xl py-4 pl-5 pr-4 text-left transition-colors hover:border-primary/50"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <span aria-hidden className="material-symbols text-[22px]">search</span>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] text-muted-foreground">
+                Message the AI about this idea…
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {messages.length} {messages.length === 1 ? "message" : "messages"}
+                {modelName ? ` (${modelName})` : ""}
+              </span>
+            </span>
+            <span className="material-symbols shrink-0 text-[20px] text-muted-foreground" aria-hidden>
+              {sending ? "hourglass_top" : "open_in_full"}
+            </span>
+          </button>
+
+          <section className="card-paper flex min-h-[280px] flex-1 flex-col p-5" aria-label="Latest exchange">
+            <div className="mb-3 flex items-center justify-between gap-3 border-b border-border pb-3">
+              <span className="label-caps text-muted-foreground">Latest exchange</span>
+              <button
+                type="button"
+                onClick={() => setChatOpen(true)}
+                className="text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors hover:text-primary-hover hover:decoration-primary"
+              >
+                Open conversation
+              </button>
+            </div>
+            {messages.length === 0 ? (
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                No messages yet — open the chat above or pick a starter there. Everything
+                you agree in chat is written back into the idea.
+              </p>
+            ) : (
+              <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+                {messages.slice(-8).map((m, i) => (
+                  <div key={i}>
+                    <span className="label-caps text-primary">
+                      {m.role === "user" ? "You" : "Editorial Analyst"}
+                    </span>
+                    <p className="mt-0.5 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                      {m.content}
+                    </p>
+                  </div>
+                ))}
+                {sending && <p className="text-sm text-muted-foreground">Thinking…</p>}
+              </div>
+            )}
+            <div className="mt-auto flex flex-wrap gap-2 border-t border-border pt-3">
+              <span className="label-caps w-full text-muted-foreground">Quick synthesis inquiries</span>
+              {STARTER_PROMPTS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => {
+                    setChatOpen(true);
+                    void send(undefined, p);
+                  }}
+                  disabled={sending}
+                  className="min-h-[40px] shrink-0 whitespace-nowrap rounded-md border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-50"
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {chatOpen && (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6">
+            <button
+              type="button"
+              aria-label="Close conversation"
+              onClick={() => setChatOpen(false)}
+              className="absolute inset-0 bg-background/60 backdrop-blur-md"
+            />
+        <section
+          ref={chatPanelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Conversation with the Editorial Analyst"
+          className="card-paper relative flex h-[92dvh] w-full max-w-5xl flex-col overflow-hidden shadow-2xl sm:h-[88dvh]"
+        >
           {/* Chat topbar */}
           <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-5 py-3.5">
             <div className="flex min-w-0 items-center gap-3">
@@ -640,6 +754,7 @@ export default function RefinePage({ params }: { params: { projectId: string } }
                 )}
               </div>
             </div>
+            <div className="flex shrink-0 items-center gap-1">
             <button
               onClick={copyConversation}
               title="Copy conversation as markdown"
@@ -649,10 +764,26 @@ export default function RefinePage({ params }: { params: { projectId: string } }
               <span className="material-symbols text-[16px]">content_copy</span>
               <span className="hidden sm:inline">Copy conversation</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setChatOpen(false)}
+              aria-label="Close conversation"
+              title="Close conversation"
+              className="btn-ghost !px-2 !py-1.5"
+            >
+              <span className="material-symbols text-[18px]">close</span>
+            </button>
+            </div>
           </div>
 
           {/* Message stream */}
-          <div className="flex-1 space-y-5 overflow-y-auto bg-background p-5">
+          <div
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions"
+            aria-label="Conversation with the Editorial Analyst"
+            className="flex-1 space-y-5 overflow-y-auto bg-background p-5"
+          >
             {analysisText && (
               <div className="my-1 flex items-center justify-center">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
@@ -760,6 +891,7 @@ export default function RefinePage({ params }: { params: { projectId: string } }
               <textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
+                aria-label="Message the AI about this idea"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
@@ -768,6 +900,7 @@ export default function RefinePage({ params }: { params: { projectId: string } }
                 }}
                 rows={1}
                 placeholder="Ask AI to refine features, pricing, or target audience…"
+                autoFocus
                 className="input-paper max-h-[160px] min-h-[44px] resize-none !h-auto py-2.5"
               />
               <button
@@ -787,9 +920,11 @@ export default function RefinePage({ params }: { params: { projectId: string } }
             </div>
           </div>
         </section>
+          </div>
+        )}
 
         {/* RIGHT — living idea specification */}
-        <aside className="space-y-6 min-[900px]:col-span-5 min-[900px]:sticky min-[900px]:top-24">
+        <aside className="space-y-6 self-start min-[900px]:col-span-5 min-[900px]:sticky min-[900px]:top-24">
           {ideaJustUpdated && (
             <div className="flex items-center gap-2 rounded-xl border border-score-high/30 bg-score-high/10 px-4 py-2.5 text-sm font-medium text-score-high">
               <span aria-hidden className="material-symbols text-[18px] leading-none">
@@ -798,18 +933,18 @@ export default function RefinePage({ params }: { params: { projectId: string } }
               Idea updated from your chat
             </div>
           )}
-          <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
-            <div className="flex items-start gap-2.5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+            <div className="flex min-w-0 items-start gap-2.5">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
                 <span className="material-symbols text-[18px]">description</span>
               </span>
-              <div className="space-y-0.5">
-                <h2 className="font-serif text-xl font-semibold leading-tight">Living Idea Specification</h2>
+              <div className="min-w-0 space-y-0.5">
+                <h2 className="text-xl font-semibold leading-tight">Living idea specification</h2>
                 <p className="font-mono text-[11px] text-muted-foreground">Live synchronized artifact</p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <span className="rounded border border-border bg-background px-2 py-1 font-mono text-[11px] text-muted-foreground">
+              <span className="whitespace-nowrap rounded border border-border bg-background px-2 py-1 font-mono text-[11px] text-muted-foreground">
                 v0.4 Auto-Synced
               </span>
               <button
@@ -885,7 +1020,7 @@ export default function RefinePage({ params }: { params: { projectId: string } }
                 disabled={drafting}
                 className="btn-secondary w-full"
               >
-                <span className="material-symbols text-[18px]">auto_awesome</span>
+                <span className="material-symbols text-[18px]">description</span>
                 <span>{drafting ? "Drafting…" : "Draft idea from analysis"}</span>
               </button>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -908,7 +1043,9 @@ export default function RefinePage({ params }: { params: { projectId: string } }
               )}
             </div>
             {!idea ? (
-              <p className="text-sm text-muted-foreground">Loading…</p>
+              <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                <Spinner className="h-4 w-4" /> Loading…
+              </p>
             ) : idea.features.length > 0 ? (
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {idea.features.map((f, i) => (
@@ -1030,7 +1167,9 @@ export default function RefinePage({ params }: { params: { projectId: string } }
             >
               <div className="mt-2">
                 {versionsLoading ? (
-                  <p className="text-xs text-muted-foreground">Loading history…</p>
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
+                <Spinner className="h-3.5 w-3.5" /> Loading history…
+              </p>
                 ) : versionsError ? (
                   <div className="flex items-start justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs">
                     <span>{versionsError}</span>
@@ -1056,9 +1195,10 @@ export default function RefinePage({ params }: { params: { projectId: string } }
                           </p>
                         </div>
                         <button
-                          onClick={() => restoreVersion(v.id)}
+                          onClick={() => setConfirmRestoreId(v.id)}
                           disabled={restoringId !== null}
                           className="shrink-0 rounded-full border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-50"
+                          aria-label={`Restore version ${v.title}`}
                         >
                           {restoringId === v.id ? "Restoring…" : "Restore"}
                         </button>
@@ -1148,6 +1288,20 @@ export default function RefinePage({ params }: { params: { projectId: string } }
           </div>
         </Modal>
       )}
-    </main>
+
+      {confirmRestoreId && (
+        <ConfirmDialog
+          title="Restore this version?"
+          message="The current idea is snapshotted to history first, so this restore can itself be undone."
+          confirmLabel="Restore version"
+          onCancel={() => setConfirmRestoreId(null)}
+          onConfirm={() => {
+            const id = confirmRestoreId;
+            setConfirmRestoreId(null);
+            void restoreVersion(id);
+          }}
+        />
+      )}
+    </div>
   );
 }

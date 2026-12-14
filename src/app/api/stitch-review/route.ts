@@ -154,7 +154,7 @@ Keep the output stable between runs: list gaps in the SAME order as the FEATURES
       // run, which is why re-runs kept showing different recommendations.
       // (There is no seed option in the AI client, so low temperature
       // plus the pinned list order in the prompt is the stability lever.)
-      { temperature: 0.1, maxTokens: 1200 }
+      { temperature: 0.1, maxTokens: 1200, userId: auth.user.id }
     );
     const timeoutPromise = new Promise<never>((_, reject) =>
       setTimeout(() => reject(new Error("Review timed out after 45 seconds. Try again — it may work on retry.")), 45_000)

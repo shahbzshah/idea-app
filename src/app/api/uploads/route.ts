@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { randomUUID } from "crypto";
 import JSZip from "jszip";
+import { inlineHtmlAssets } from "@/lib/design-worker";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,8 @@ const IS_BUILD = process.env.NEXT_PHASE === "phase-production-build";
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB per non-zip file
 const MAX_ZIP_BYTES = 25 * 1024 * 1024; // 25 MB per zip
 const MAX_CONTENT_CHARS = 60000;
+// Processed HTML is self-contained (assets inlined) and much larger.
+const MAX_HTML_STORED_CHARS = 2_000_000;
 
 // Zip-bomb hardening (M1)
 const MAX_ZIP_ENTRIES = 200;
@@ -140,7 +143,13 @@ async function extractZip(
       if (extractedTotal > MAX_ZIP_UNCOMPRESSED_BYTES) {
         throw new ZipRejectedError("Zip decompresses to more than 50 MB.");
       }
-      content = buf.toString("utf8").slice(0, MAX_CONTENT_CHARS);
+      content = buf.toString("utf8");
+      // Worker: inline the HTML's external CSS/images so the stored
+      // design renders standalone in the app preview. Run BEFORE any
+      // truncation — inlining grows the document, and trimming first
+      // silently breaks the tail of long screens.
+      if (type === "html" && content) content = await inlineHtmlAssets(content);
+      content = content.slice(0, MAX_HTML_STORED_CHARS);
     } else if (type === "screenshot") {
       // Store screenshots as base64 data URLs so the preview viewer can show them.
       // Cap at 2MB per image to keep the DB reasonable.
@@ -280,7 +289,12 @@ export async function POST(req: Request) {
     let content: string | null = null;
     if (type === "design_md" || type === "html" || type === "css") {
       const text = await file.text();
-      content = text.slice(0, MAX_CONTENT_CHARS);
+      if (type === "html") {
+        const inlined = await inlineHtmlAssets(text);
+        content = inlined.slice(0, MAX_HTML_STORED_CHARS);
+      } else {
+        content = text.slice(0, MAX_CONTENT_CHARS);
+      }
     }
 
     // Prefer the folder-relative path so screens stay grouped. S1: sanitize

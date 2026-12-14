@@ -62,6 +62,16 @@ export async function POST(req: Request) {
     console.warn("sweepStaleJobs failed:", err);
   }
 
+  const existing = await prisma.scanJob.findFirst({
+    where: { userId: user.id, keyword: keyword.trim(), status: "running" },
+  });
+  if (existing) {
+    return NextResponse.json(
+      { error: "A scan for this keyword is already running.", scan: { id: existing.id } },
+      { status: 409 }
+    );
+  }
+
   const job = await prisma.scanJob.create({
     data: {
       keyword: keyword.trim(),

@@ -145,13 +145,16 @@ success. Keywords are editable in Settings (admin only).
 
 ## Gotchas
 
-- **`middleware.ts` must stay at the repo root.** Next.js ignores it there
-  while `src/app` exists, so the login redirect and API rate limiting in
-  it never run — `requireUser` in API routes is the gate that actually
-  enforces login. Moving the file to `src/` compiles locally but breaks
-  the Vercel build (verified Nov 2026: two failed deploys, success after
-  moving it back) — the `vercel.json` services/rewrite config is the
-  suspect. Do not move it without re-testing a deploy.
+- **`middleware.ts` lives in `src/`** (with the App Router) and runs the
+  login redirect + API rate limiting. It was stuck at the repo root, where
+  Next.js ignores it while `src/app` exists, so neither gate ever ran;
+  `requireUser` in the API routes was the only thing enforcing login. The
+  earlier "move to `src/`" attempts failed because `vercel.json`
+  (services/rewrite multi-service config, now deleted) broke the Vercel
+  build. Re-test a Vercel preview deploy before touching production.
+  Note: the rate limiter is in-memory, per serverless function instance —
+  not global. Fine at current load; if abuse appears, move it to a shared
+  store (e.g. Upstash/Redis) rather than "fixing" it inline.
 - **Settings are global** — one shared value per key across all accounts,
   including the GitHub token and the AI model.
 - **Doc generation is slow on big docs** — the UI doc can exceed the

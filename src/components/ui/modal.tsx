@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 /**
  * Accessible modal: ESC to close, backdrop click to close, focus moved
@@ -21,46 +22,7 @@ export function Modal({
   children: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const previouslyFocused = useRef<Element | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    previouslyFocused.current = document.activeElement;
-    const el = dialogRef.current;
-    el?.focus();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-        return;
-      }
-      if (e.key !== "Tab" || !el) return;
-      const focusables = Array.from(
-        el.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
-        )
-      ).filter((n) => n.offsetParent !== null);
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = "";
-      if (previouslyFocused.current instanceof HTMLElement) {
-        previouslyFocused.current.focus();
-      }
-    };
-  }, [open]);
+  useFocusTrap(open, dialogRef, onClose);
 
   if (!open) return null;
   return (
@@ -70,6 +32,7 @@ export function Modal({
     >
       <button
         aria-label="Close dialog"
+        tabIndex={-1}
         onClick={onClose}
         className="absolute inset-0 cursor-default bg-foreground/40"
       />
@@ -116,34 +79,14 @@ export function SlideOver({
   children: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const previouslyFocused = useRef<Element | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    previouslyFocused.current = document.activeElement;
-    panelRef.current?.focus();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = "";
-      if (previouslyFocused.current instanceof HTMLElement) {
-        previouslyFocused.current.focus();
-      }
-    };
-  }, [open]);
+  useFocusTrap(open, panelRef, onClose);
 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[80]" role="presentation">
       <button
         aria-label="Close panel"
+        tabIndex={-1}
         onClick={onClose}
         className="absolute inset-0 cursor-default bg-foreground/40"
       />

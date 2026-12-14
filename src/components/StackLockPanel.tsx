@@ -132,7 +132,7 @@ export default function StackLockPanel({
     <div className="card-paper flex h-full flex-col p-5">
       <div className="mb-1 flex items-center justify-between gap-2">
         <h2 className="label-caps text-muted-foreground">
-          01 // Canonical Stack Lock
+          Canonical stack lock
         </h2>
         {locked && (
           <span className="pill border border-score-high/30 bg-score-high/10 text-score-high">
@@ -165,7 +165,7 @@ export default function StackLockPanel({
         onChange={(e) => setDraft(e.target.value)}
         rows={3}
         placeholder="E.g., Next.js 14 + TypeScript + Prisma + PostgreSQL on Vercel — no other backend…"
-        className="mb-3 w-full resize-none rounded-md border border-input bg-card-elevated p-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground"
+        className="mb-3 w-full resize-none rounded-md border border-input bg-card-elevated p-3 font-mono text-xs text-foreground transition-colors placeholder:text-muted-foreground/50 focus:border-foreground"
       />
 
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">

@@ -186,6 +186,15 @@ export async function buildDocMessages(
         ? "- Target platforms: Web application."
         : "";
 
+  // The refined brief agreed in the Refine chat is canonical product
+  // context — every generated doc must speak the same language as chat.
+  const briefDoc = await prisma.document
+    .findUnique({ where: { ideaId_kind: { ideaId, kind: "REFINED_BRIEF" } } })
+    .catch(() => null);
+  const briefContext = briefDoc?.content?.trim()
+    ? `\n## Refined Brief (agreed in Refine chat — CANONICAL, wins over other context on conflict)\n${briefDoc.content.slice(0, 12000)}`
+    : "";
+
   const context = `# Project Context
 
 ## Approved App Idea
@@ -199,6 +208,7 @@ ${platformLine}
 - User preferences: ${idea.project.preferences ?? "none"}
 ${stackLockBlock(idea.project.stackLock)}
 ${techDecisionsBlock(parseTechDecisions(idea.project.techDecisions))}
+${briefContext}
 ${docKind.skipDesignContext ? "" : `\n${stitchContext}\n\n${uploadContext}`}`;
 
   const system = `You are a senior technical product manager, software architect, and technical writer. You produce complete, professional, immediately-usable markdown documents for software teams. Use proper markdown: headings, tables, lists, and code blocks where appropriate. Be specific to THIS project — never generic filler. If a canonical tech stack is provided, it is MANDATORY and must be followed exactly with no alternatives. If LOCKED TECHNICAL DECISIONS are provided, they are MANDATORY and must be followed exactly with no alternatives — every database, framework, auth method, speech mode, and sync choice in this document must match them. CRITICAL RULE: the Key features list under "Approved App Idea" is the canonical, complete, locked feature list from the start of the project. The Stitch exports define the UI ONLY — they never add, remove, or rename features. If a canonical feature has no corresponding screen or component in the Stitch exports, flag it explicitly as a gap. Never silently drop a feature, and never invent features that are not in the list. PLATFORM RULE: if the context says the target is a native mobile app (Android + iOS), the recommended stack MUST be cross-platform mobile (React Native/Expo or Flutter) — NEVER a web-only frontend (plain React, Next.js web app) as the primary client. Web is optional and secondary for mobile apps. Respond ONLY with the markdown document content, starting with a level-1 heading.`;
@@ -306,6 +316,7 @@ export async function generateDocForIdea(
     temperature: 0.7,
     maxTokens: 3500,
     timeoutMs: 240_000,
+    userId: opts.userId,
   });
   const durationMs = Date.now() - startedAt;
 

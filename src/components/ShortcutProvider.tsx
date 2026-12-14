@@ -7,13 +7,14 @@ import {
   SHORTCUT_LIST,
   currentRouteIds,
   isTypingTarget,
-  useEscapeClose,
 } from "@/lib/shortcuts";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 const G_CHORD_WINDOW_MS = 900;
 
 function ShortcutHelp({ onClose }: { onClose: () => void }) {
-  useEscapeClose(onClose);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, dialogRef, onClose);
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
@@ -23,6 +24,8 @@ function ShortcutHelp({ onClose }: { onClose: () => void }) {
       aria-label="Keyboard shortcuts"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="card-elevated w-full max-w-sm p-6"
         onClick={(e) => e.stopPropagation()}
       >

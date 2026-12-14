@@ -155,13 +155,15 @@ export async function understandMedia(args: {
   kind: "image" | "video";
   /** Filename / one-liner / caption — the fallback text if vision fails. */
   fallbackText: string;
+  /** Signed-in user whose BYOK provider should read the media. */
+  userId?: string | null;
 }): Promise<{ draft: UnderstandingDraft; visualFailed: boolean }> {
   const prompt = args.kind === "video" ? VIDEO_PROMPT : IMAGE_PROMPT;
   const contextLine = args.fallbackText.trim()
     ? `\nContext the user gave (filename / one-liner): ${args.fallbackText.trim().slice(0, 300)}\n`
     : "";
   try {
-    const model = await getVisionModel();
+    const model = await getVisionModel(args.userId);
     const text = await chat(
       [
         {
@@ -175,7 +177,7 @@ export async function understandMedia(args: {
           ],
         },
       ],
-      { temperature: 0.1, maxTokens: 2048, model, timeoutMs: 20_000 }
+      { temperature: 0.1, maxTokens: 2048, model, timeoutMs: 20_000, userId: args.userId }
     );
     const parsed = JSON.parse(stripJsonFence(text));
     const draft = validateUnderstanding(parsed);
