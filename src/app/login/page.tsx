@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { absorbLegacyReturnTo, consumeReturnTo } from "@/lib/client-state";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -20,6 +21,12 @@ export default function LoginPage() {
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
+
+  // Legacy /loginnext=... links: move the target into sessionStorage and
+  // clean the address bar. New redirects go straight to /login.
+  useEffect(() => {
+    absorbLegacyReturnTo("/login");
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -38,12 +45,9 @@ export default function LoginPage() {
       }
       // apiFetch saved any in-progress state under the location key when the
       // session expired; the destination page restores it via consumeSavedState().
-      // Validate the `next` redirect target: must be a same-origin path,
-      // rejecting protocol-relative URLs (//evil) and absolute URLs.
-      const rawNext =
-        new URLSearchParams(window.location.search).get("next") ?? "/";
-      const next =
-        rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+      // The return target lives in sessionStorage (sanitized same-origin path).
+      const savedTarget = consumeReturnTo();
+      const next = savedTarget && savedTarget !== "/login" ? savedTarget : "/";
       router.push(next);
       router.refresh();
     } finally {
@@ -52,7 +56,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[80vh] w-full max-w-[420px] flex-col justify-center px-4 py-8">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[420px] flex-col justify-center px-4 py-8">
       <div className="mb-6 text-center">
         <p className="font-serif text-3xl font-medium tracking-tight text-foreground">
           Ideas App

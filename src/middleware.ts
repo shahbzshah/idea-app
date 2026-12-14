@@ -32,6 +32,9 @@ const PROTECTED_PAGE_PREFIXES = [
   "/history",
   "/settings",
   "/hunter",
+  "/dashboard",
+  "/account",
+  "/admin",
 ];
 
 function isProtectedPage(pathname: string): boolean {
@@ -87,6 +90,9 @@ export default function middleware(req: NextRequest) {
   const csp = buildCsp(nonce);
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-nonce", nonce);
+  // Lets the root layout know on the first server render whether this route
+  // is a bare auth screen (no chrome) or the full app shell.
+  requestHeaders.set("x-pathname", pathname);
   // Next.js reads the nonce from the CSP on the request and adds it to its
   // own framework scripts; layout.tsx reads x-nonce for our inline scripts.
   requestHeaders.set("Content-Security-Policy", csp);

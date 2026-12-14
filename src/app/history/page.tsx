@@ -10,6 +10,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { Card, EmptyState, Skeleton, Spinner, toast } from "@/components/ui";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { rememberActiveIdea } from "@/lib/client-state";
 // --- Worker A (foundation): pipeline progress on history cards ---
 // This block is the foundation's addition; the rename/duplicate/archive/
 // delete/notes worker should build below it, not inside it.
@@ -382,19 +383,22 @@ function ProjectCard({
                 {approved && (
                   <div className="flex shrink-0 gap-2">
                     <Link
-                      href={`/stitch/${project.id}?idea=${idea.id}`}
+                      href={`/stitch/${project.id}`}
+                      onClick={() => rememberActiveIdea(project.id, idea.id)}
                       className="btn-ghost !px-2.5 !py-1 !font-mono !text-xs"
                     >
                       Design
                     </Link>
                     <Link
                       href={`/docs/${idea.id}`}
+                      onClick={() => rememberActiveIdea(project.id, idea.id)}
                       className="btn-ghost !px-2.5 !py-1 !font-mono !text-xs"
                     >
                       Docs
                     </Link>
                     <Link
                       href={`/export/${idea.id}`}
+                      onClick={() => rememberActiveIdea(project.id, idea.id)}
                       className="btn-ghost !px-2.5 !py-1 !font-mono !text-xs"
                     >
                       Export

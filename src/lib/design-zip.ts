@@ -5,24 +5,19 @@ import { requireUser } from "@/lib/auth";
 import { inlineHtmlAssets, trimHtmlForStorage } from "@/lib/design-worker";
 import { getStitchKey } from "@/lib/stitch";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /**
- * GET /api/uploads/zip?projectId=…&batchId=…
- * Download one design batch (a Stitch export / imported screens) back out
- * as a ZIP — HTML screens plus any screenshots in the same batch. This is
- * the handoff path: builder or another tool gets the actual files.
- * Batch is optional: without it, every HTML screen in the project is
- * zipped (newest batch first).
+ * Build the ZIP download for one design batch of a project. Shared by the
+ * clean path route /api/uploads/zip/[projectId]/[batchId] and the legacy
+ * query route /api/uploads/zipprojectId=...&batchId=....
  */
-export async function GET(req: Request) {
+export async function designZipResponse(
+  req: Request,
+  projectId: string | null,
+  batchId: string | null
+): Promise<Response> {
   const auth = await requireUser(req);
   if ("response" in auth) return auth.response;
 
-  const url = new URL(req.url);
-  const projectId = url.searchParams.get("projectId");
-  const batchId = url.searchParams.get("batchId");
   if (!projectId) {
     return NextResponse.json({ error: "projectId is required." }, { status: 400 });
   }
@@ -52,19 +47,15 @@ export async function GET(req: Request) {
     if (!u.content) continue;
     const name = u.filename || `${u.type}-${zip.files ? Object.keys(zip.files).length : 0}`;
     if (u.type === "screenshot" && u.content.startsWith("data:")) {
-      // data:<mime>;base64,<payload> → real image bytes in the zip.
       const [meta, b64] = u.content.split(",");
       const ext = meta.includes("image/png") ? "png" : meta.includes("image/webp") ? "webp" : meta.includes("image/gif") ? "gif" : "jpg";
       zip.file(name.includes(".") ? name : `${name}.${ext}`, Buffer.from(b64 ?? "", "base64"));
     } else if (u.type === "html") {
-      // Older imports stored Stitch's download URL instead of HTML —
-      // resolve it (and inline assets) so the download is a real document.
       zip.file(name, trimHtmlForStorage(await inlineHtmlAssets(u.content, stitchKey), 4_000_000));
     } else {
       zip.file(name, u.content);
     }
   }
-  // A tiny readme so the folder is self-explanatory in the builder.
   zip.file(
     "README.txt",
     `Stitch design export from Ideas App — ${project.name}\n` +

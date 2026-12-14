@@ -1,19 +1,23 @@
 "use client";
 
+import { rememberReturnTo } from "@/lib/client-state";
+
 /**
  * Session-expiry handling for client pages.
  *
  * apiFetch(url, init, opts) behaves like fetch, except on a 401 it snapshots
  * in-progress state to sessionStorage (keyed by the current location) and
- * redirects to /login?next=<encoded location>. After the user signs in, the
- * destination page calls consumeSavedState(locationKey) to restore the draft.
+ * sends the user to the clean /login path. The return location is kept in
+ * sessionStorage (tt:return-to), never in the URL. After signing in the user
+ * lands back on that path, and the destination page calls
+ * consumeSavedState(locationKey) to restore the draft.
  */
 
 const PREFIX = "tt:saved-state:";
 
-/** Location key — pathname plus query so ?idea=... refine pages restore correctly. */
+/** Location key — the clean pathname; active idea selection is in sessionStorage. */
 export function locationKey(): string {
-  return window.location.pathname + window.location.search;
+  return window.location.pathname;
 }
 
 type ApiFetchOpts = {
@@ -31,7 +35,8 @@ type ApiFetchOpts = {
 /**
  * fetch wrapper with session-expiry handling. On 401:
  *   1. saves opts.snapshot under the current location key,
- *   2. redirects to /login?next=<encoded location>.
+ *   2. remembers the current clean path for after login,
+ *   3. redirects to /login (no query params).
  * Returns the response unchanged otherwise (never throws on 401 — the
  * redirect replaces the page).
  */
@@ -42,18 +47,20 @@ export async function apiFetch(
 ): Promise<Response> {
   const res = await fetch(url, init);
   if (res.status === 401 && opts.redirectOn401 !== false && typeof window !== "undefined") {
+    const returnPath = locationKey();
     try {
       sessionStorage.setItem(
-        PREFIX + locationKey(),
+        PREFIX + returnPath,
         JSON.stringify({
           at: Date.now(),
           snapshot: opts.snapshot ?? null,
         })
       );
     } catch {
-      // storage full/blocked — the login redirect still carries `next`
+      // storage full/blocked — rememberReturnTo below still gets the user back
     }
-    window.location.href = `/login?next=${encodeURIComponent(locationKey())}`;
+    rememberReturnTo(returnPath);
+    window.location.href = "/login";
   }
   return res;
 }

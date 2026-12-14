@@ -29,7 +29,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-8">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-4 py-8">
       <div className="mb-6 text-center">
         <p className="font-serif text-3xl font-medium tracking-tight text-foreground">
           Ideas App

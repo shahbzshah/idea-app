@@ -12,6 +12,12 @@ import type { Palette } from "@/lib/palettes";
 import { parseTechDecisions } from "@/lib/decisions";
 import { inlineCss } from "@/lib/preview-html";
 import {
+  cleanCurrentUrl,
+  recallActiveIdea,
+  rememberActiveIdea,
+  rememberReturnTo,
+} from "@/lib/client-state";
+import {
   PLATFORM_DECISIONS,
   PLATFORM_LABELS,
   PLATFORM_STACKS,
@@ -120,8 +126,9 @@ async function readJson<T>(res: Response, timeoutMessage: string): Promise<T> {
   // 401 body as data. apiFetch already redirects for its own calls; this
   // covers any plain fetch that reaches this helper.
   if (res.status === 401 && typeof window !== "undefined") {
-    window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-    throw new Error("Session expired — please sign in again.");
+    rememberReturnTo(window.location.pathname);
+    window.location.href = "/login";
+    throw new Error("Session expired - please sign in again.");
   }
   const text = await res.text();
   try {
@@ -143,7 +150,8 @@ export default function StitchPromptPage() {
   const params = useParams<{ projectId: string }>();
   const projectId = params.projectId;
   const searchParams = useSearchParams();
-  const ideaId = searchParams.get("idea");
+  const legacyIdeaId = searchParams.get("idea");
+  const [ideaId, setIdeaId] = useState<string | null>(legacyIdeaId ?? null);
 
   const [prompt, setPrompt] = useState<StitchPrompt | null>(null);
   const [loading, setLoading] = useState(true);
@@ -177,12 +185,19 @@ export default function StitchPromptPage() {
   // Upload awaiting delete confirmation (U11: no one-click destructive acts).
   const [confirmDeleteUpload, setConfirmDeleteUpload] =
     useState<DesignUpload | null>(null);
-  // The Docs step needs an idea id. It usually arrives as ?idea=, but the
-  // Design page is also reachable without it (header stepper, History),
-  // and then the Continue button vanished even though the page had loaded
-  // the approved idea from the project. Fall back to the loaded idea's id
-  // so the next (and back) links always exist.
+  // The active idea id comes from sessionStorage (selection made in Refine /
+  // History / stepper), a legacy idea= fallback, or the approved idea loaded
+  // from the project. The URL itself stays the clean /stitch/[projectId].
   const docsIdeaId = ideaId ?? idea?.id ?? null;
+
+  useEffect(() => {
+    const stored = legacyIdeaId ?? recallActiveIdea(projectId);
+    if (stored) {
+      rememberActiveIdea(projectId, stored);
+      setIdeaId((prev) => prev ?? stored);
+    }
+    if (legacyIdeaId) cleanCurrentUrl(`/stitch/${projectId}`);
+  }, [projectId, legacyIdeaId]);
   // Stale-prompt check: the idea changed in Refine (features/pitch) after
   // this prompt was generated, so Design is presenting an outdated spec.
   const promptIsStale = Boolean(
@@ -304,6 +319,10 @@ export default function StitchPromptPage() {
       setPrompt(existing);
       setFeatures(Array.isArray(data.features) ? data.features : []);
       setIdea(data.idea ?? null);
+      if (data.idea?.id) {
+        rememberActiveIdea(projectId, data.idea.id);
+        setIdeaId((prev) => prev ?? data.idea.id);
+      }
       setPalette(data.palette ?? null);
       setPlatform(
         data.platform === "mobile" || data.platform === "web"
@@ -1107,7 +1126,10 @@ export default function StitchPromptPage() {
       <div>
         {/* Strict pipeline: Refine → Design → Docs */}
         <Link
-          href={docsIdeaId ? `/refine/${projectId}?idea=${docsIdeaId}` : "/"}
+          href={docsIdeaId ? `/refine/${projectId}` : "/"}
+          onClick={() => {
+            if (docsIdeaId) rememberActiveIdea(projectId, docsIdeaId);
+          }}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <span className="material-symbols text-[18px]">arrow_back</span>
@@ -1598,7 +1620,7 @@ export default function StitchPromptPage() {
                     </span>
                     <div className="flex items-center gap-2">
                       <a
-                        href={`/api/uploads/zip?projectId=${projectId}${currentVersion?.key ? `&batchId=${encodeURIComponent(currentVersion.key)}` : ""}`}
+                        href={`/api/uploads/zip/${projectId}${currentVersion?.key ? `/${encodeURIComponent(currentVersion.key)}` : ""}`}
                         download
                         className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
                         title="Download this design's files as a ZIP"

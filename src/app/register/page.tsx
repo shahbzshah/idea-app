@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { absorbLegacyReturnTo, consumeReturnTo } from "@/lib/client-state";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -20,6 +21,10 @@ export default function RegisterPage() {
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
+
+  useEffect(() => {
+    absorbLegacyReturnTo("/register");
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,7 +47,8 @@ export default function RegisterPage() {
         setError(data.message);
         return;
       }
-      router.push("/");
+      const savedTarget = consumeReturnTo();
+      router.push(savedTarget && savedTarget !== "/register" ? savedTarget : "/");
       router.refresh();
     } finally {
       setBusy(false);
@@ -50,7 +56,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[80vh] w-full max-w-[420px] flex-col justify-center px-4 py-8">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[420px] flex-col justify-center px-4 py-8">
       <div className="mb-6 text-center">
         <p className="font-serif text-3xl font-medium tracking-tight text-foreground">
           Ideas App

@@ -87,9 +87,7 @@ export function getPipelineProgress(project: PipelineProjectInput): PipelineProg
     {
       key: "refine",
       label: STEP_LABELS.refine,
-      href: firstIdeaId
-        ? `/refine/${project.id}?idea=${firstIdeaId}`
-        : `/refine/${project.id}`,
+      href: `/refine/${project.id}`,
       done: refineDone,
     },
     {

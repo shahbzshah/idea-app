@@ -95,7 +95,7 @@ export default function ShortcutProvider() {
         else if (e.key === "e" && ideaId) router.push(`/export/${ideaId}`);
         else if (e.key === "h") router.push("/history");
         else if (e.key === "r" && projectId && ideaId)
-          router.push(`/refine/${projectId}?idea=${ideaId}`);
+          router.push(`/refine/${projectId}`);
       }
     }
     window.addEventListener("keydown", onKey);

@@ -13,6 +13,7 @@ import { apiFetch } from "@/lib/api";
 import NewBadge from "@/components/NewBadge";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { rememberActiveIdea } from "@/lib/client-state";
 import { EmptyState, Expander, LoadingState, MetricChip, ScoreBadge, Tooltip } from "@/components/ui";
 
 type Analysis = {
@@ -1306,6 +1307,9 @@ export default function OpportunityDetailPage({
       }
       const data = await res.json();
       if (data.refineUrl) {
+        if (data.projectId && data.ideaId) {
+          rememberActiveIdea(data.projectId, data.ideaId);
+        }
         router.push(data.refineUrl);
       } else {
         setActionError("Could not send to the builder. Please try again.");

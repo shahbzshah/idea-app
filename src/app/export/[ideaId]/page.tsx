@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/api";
 import { Card, LoadingState, MetricChip } from "@/components/ui";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { rememberActiveIdea, rememberReturnTo } from "@/lib/client-state";
 
 const TOOL_ICONS: Record<ExportToolId, string> = {
   vscode: "code",
@@ -464,7 +465,12 @@ export default function ExportPage() {
         docsRes.json(),
         previewRes.json(),
       ]);
-      if (ideaRes.ok) setIdea(ideaData.idea);
+      if (ideaRes.ok) {
+        setIdea(ideaData.idea);
+        if (ideaData.idea?.projectId) {
+          rememberActiveIdea(ideaData.idea.projectId, ideaId);
+        }
+      }
       if (ideaRes.ok && ideaData.idea?.title) {
         // Default repo name for the GitHub push — same slug rule as the zip.
         setGhRepo(
@@ -509,13 +515,55 @@ export default function ExportPage() {
       .catch(() => {
         // ignore
       });
-    // Result of the OAuth connect flow, which redirects back here.
+    // Result of the OAuth connect flow. The callback now redirects back to
+    // this clean path and leaves a one-minute flash cookie; legacy
+    // github=connected / github=error&msg= links are still read as fallback.
     if (typeof window !== "undefined") {
+      const readCookie = (name: string): string | null => {
+        for (const part of document.cookie.split(";")) {
+          const [k, ...rest] = part.trim().split("=");
+          if (k === name) return rest.join("=");
+        }
+        return null;
+      };
       const q = new URLSearchParams(window.location.search);
+      let flash: string | null = null;
+      let message: string | null = null;
       if (q.get("github") === "connected") {
-        setGhNotice("GitHub connected.");
+        flash = "connected";
       } else if (q.get("github") === "error") {
-        setGhError(q.get("msg") || "GitHub sign-in did not complete.");
+        flash = "error";
+        message = q.get("msg");
+      }
+      const cookieFlash = readCookie("github_oauth_flash");
+      if (!flash && cookieFlash) {
+        flash = cookieFlash;
+        if (cookieFlash === "error") {
+          const raw = readCookie("github_oauth_msg");
+          if (raw) {
+            try {
+              message = decodeURIComponent(raw);
+            } catch {
+              message = raw;
+            }
+          }
+        }
+      }
+      if (flash === "connected") {
+        setGhNotice("GitHub connected.");
+      } else if (flash === "error") {
+        setGhError(message || "GitHub sign-in did not complete.");
+      }
+      if (cookieFlash) {
+        document.cookie = "github_oauth_flash=; Path=/; Max-Age=0; SameSite=Lax";
+        document.cookie = "github_oauth_msg=; Path=/; Max-Age=0; SameSite=Lax";
+      }
+      if (window.location.search) {
+        try {
+          window.history.replaceState(null, "", window.location.pathname);
+        } catch {
+          /* ignore */
+        }
       }
     }
   }, [load]);
@@ -1116,12 +1164,12 @@ export default function ExportPage() {
             {!ghStatus ? (
               <div className="space-y-3">
                 <p className="rounded-md border border-score-medium/40 bg-score-medium/10 px-3 py-2 text-sm text-foreground">
-                  Sign in to connect GitHub and upload this pack — the
-                  connection is shared, so once it is connected it works
-                  from every account.
+                  Sign in to connect your GitHub account and upload this pack.
+                  Each account connects its own GitHub.
                 </p>
                 <Link
-                  href={`/login?next=${encodeURIComponent(`/export/${ideaId}`)}`}
+                  href="/login"
+                  onClick={() => rememberReturnTo(`/export/${ideaId}`)}
                   className="btn-primary inline-flex min-h-[48px] items-center"
                 >
                   <span className="material-symbols text-[20px]">login</span>
@@ -1150,7 +1198,7 @@ export default function ExportPage() {
             ) : !ghStatus.connected ? (
               <button
                 onClick={() => {
-                  window.location.href = `/api/github/auth?returnTo=${encodeURIComponent(`/export/${ideaId}`)}`;
+                  window.location.href = "/api/github/auth";
                 }}
                 className="btn-primary min-h-[48px]"
               >

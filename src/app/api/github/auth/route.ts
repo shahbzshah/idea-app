@@ -13,11 +13,11 @@ function cookie(name: string, value: string, maxAge: number): string {
 }
 
 /**
- * GET /api/github/auth?returnTo=/export/<ideaId> — start the GitHub OAuth
- * connect flow. Redirects to github.com; GitHub sends the user back to
- * /api/github/callback. The return URL is kept in a cookie (validated to
- * a same-site path on the way back) so the callback knows where to send
- * the user afterwards.
+ * GET /api/github/auth — start the GitHub OAuth connect flow. Redirects to
+ * github.com; GitHub sends the user back to /api/github/callback. The return
+ * path is learned from the same-origin Referer (stored in a cookie for the
+ * callback), so the link stays the clean /api/github/auth. Legacy
+ * returnTo=/export/<ideaId> links are still accepted as a fallback.
  */
 export async function GET(req: Request) {
   const auth = await requireUser(req, { allowBypass: false });
@@ -37,9 +37,21 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
-  const returnTo = url.searchParams.get("returnTo") ?? "/";
+  const referer = req.headers.get("referer");
+  let refererReturnTo = "/";
+  if (referer) {
+    try {
+      const ref = new URL(referer);
+      if (ref.origin === url.origin) refererReturnTo = ref.pathname || "/";
+    } catch {
+      /* ignore malformed referer */
+    }
+  }
+  const rawReturnTo = url.searchParams.get("returnTo") ?? refererReturnTo;
   const safeReturnTo =
-    returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
+    rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//")
+      ? rawReturnTo.split("?")[0]
+      : "/";
   const state = randomBytes(16).toString("hex");
 
   const authorize = new URL("https://github.com/login/oauth/authorize");

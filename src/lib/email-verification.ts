@@ -21,7 +21,7 @@ export async function sendVerificationEmail(user: {
 }): Promise<boolean> {
   try {
     const token = await createEmailVerificationToken(user);
-    const url = `${appBaseUrl()}/verify-email?token=${encodeURIComponent(token)}`;
+    const url = `${appBaseUrl()}/verify/${token}`;
     await sendEmail(
       user.email,
       "Verify your Ideas App email",

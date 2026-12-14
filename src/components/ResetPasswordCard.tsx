@@ -1,16 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui";
 import { usePageTitle } from "@/lib/usePageTitle";
 
-export default function ResetPasswordPage() {
-  const params = useSearchParams();
+export default function ResetPasswordCard({ token }: { token: string }) {
   const router = useRouter();
   usePageTitle("Reset password");
-  const token = params.get("token") ?? "";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -48,7 +46,7 @@ export default function ResetPasswordPage() {
         setStatus(d.error || "Reset failed.");
       }
     } catch {
-      setStatus("Reset failed — try again.");
+      setStatus("Reset failed - try again.");
     } finally {
       setSaving(false);
     }
@@ -56,7 +54,7 @@ export default function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-8">
+      <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-4 py-8">
         <div className="mb-6 text-center">
           <p className="font-serif text-3xl font-medium tracking-tight text-foreground">
             Ideas App
@@ -76,16 +74,16 @@ export default function ResetPasswordPage() {
           <Link href="/login" className="btn-primary inline-flex">
             Back to login
           </Link>
-        <p className="mt-6 border-t border-border pt-4 text-center text-xs text-muted-foreground">
-          Your data is owner-scoped — you only see your own projects.
-        </p>
+          <p className="mt-6 border-t border-border pt-4 text-center text-xs text-muted-foreground">
+            Your data is owner-scoped - you only see your own projects.
+          </p>
         </Card>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-8">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-4 py-8">
       <div className="mb-6 text-center">
         <p className="font-serif text-3xl font-medium tracking-tight text-foreground">
           Ideas App
@@ -205,7 +203,7 @@ export default function ResetPasswordPage() {
           </>
         )}
         <p className="mt-6 border-t border-border pt-4 text-center text-xs text-muted-foreground">
-          Your data is owner-scoped — you only see your own projects.
+          Your data is owner-scoped - you only see your own projects.
         </p>
       </Card>
     </div>

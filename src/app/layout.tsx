@@ -1,11 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Instrument_Sans, Spline_Sans_Mono } from "next/font/google";
-import HeaderSwitch from "@/components/HeaderSwitch";
-import Footer from "@/components/Footer";
-import Onboarding from "@/components/Onboarding";
-import ShortcutProvider from "@/components/ShortcutProvider";
-import { ToastViewport } from "@/components/ui/toast";
+import AppShell from "@/components/AppShell";
 import "./globals.css";
 
 const noFlashScript = `(function(){try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}})()`;
@@ -58,7 +54,11 @@ export default function RootLayout({
   // Per-request CSP nonce set in middleware (see src/middleware.ts). Next.js
   // adds it to framework scripts automatically; our inline scripts need it
   // explicitly so script-src can drop 'unsafe-inline'.
-  const nonce = headers().get("x-nonce") ?? undefined;
+  const hdrs = headers();
+  const nonce = hdrs.get("x-nonce") ?? undefined;
+  // Middleware also records the pathname so auth routes render bare on the
+  // very first HTML response (no app chrome flash before hydration/auth).
+  const pathname = hdrs.get("x-pathname") ?? "";
   return (
     <html
       lang="en"
@@ -77,23 +77,7 @@ export default function RootLayout({
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: extNoiseScript }} />
       </head>
       <body className="flex min-h-dvh flex-col">
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[200] focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:text-foreground focus:shadow-lg"
-        >
-          Skip to content
-        </a>
-        <HeaderSwitch>
-          {/* lg:pb-24 clears the floating steps dock so the last row of a
-              page stays reachable while the dock is showing. */}
-          <main id="main" tabIndex={-1} className="flex-1 outline-none lg:pb-24">
-            {children}
-          </main>
-          <Footer />
-        </HeaderSwitch>
-        <Onboarding />
-        <ToastViewport />
-        <ShortcutProvider />
+        <AppShell initialPath={pathname}>{children}</AppShell>
       </body>
     </html>
   );

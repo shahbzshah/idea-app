@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { recallActiveIdea, rememberActiveIdea } from "@/lib/client-state";
 
 /** Global event names. */
 export const ESCAPE_EVENT = "tt:escape";
@@ -25,8 +26,9 @@ export type RouteIds = {
 };
 
 /**
- * Context-aware ids parsed from the current URL:
- * - /refine/[projectId]?idea=[ideaId] and /stitch/[projectId]?idea=[ideaId]
+ * Context-aware ids from the current clean path:
+ * - /refine/[projectId] and /stitch/[projectId] (active idea in sessionStorage;
+ *   legacy idea= still read as a fallback)
  * - /docs/[ideaId] and /export/[ideaId]
  */
 export function currentRouteIds(): RouteIds {
@@ -34,9 +36,15 @@ export function currentRouteIds(): RouteIds {
   const search = new URLSearchParams(window.location.search);
   const step = pathname.match(/^\/(refine|stitch)\/([^/?#]+)/);
   const doc = pathname.match(/^\/(docs|export)\/([^/?#]+)/);
+  const projectId = step?.[2] ?? null;
+  const legacyIdea = search.get("idea");
+  if (projectId && legacyIdea) rememberActiveIdea(projectId, legacyIdea);
   return {
-    projectId: step?.[2] ?? null,
-    ideaId: search.get("idea") ?? doc?.[2] ?? null,
+    projectId,
+    ideaId:
+      doc?.[2] ??
+      legacyIdea ??
+      (projectId ? recallActiveIdea(projectId) : null),
   };
 }
 

@@ -12,6 +12,11 @@ import {
 import { useEscapeClose } from "@/lib/shortcuts";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { usePageTitle } from "@/lib/usePageTitle";
+import {
+  cleanCurrentUrl,
+  rememberActiveIdea,
+  resolveProjectIdeaId,
+} from "@/lib/client-state";
 import QuotaIndicator from "@/components/QuotaIndicator";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { timeAgo } from "@/lib/hunter/ui";
@@ -84,8 +89,9 @@ function conversationMarkdown(msgs: ChatMessage[], ideaTitle?: string): string {
 
 export default function RefinePage({ params }: { params: { projectId: string } }) {
   const searchParams = useSearchParams();
-  const ideaId = searchParams.get("idea");
+  const legacyIdeaId = searchParams.get("idea");
   const { projectId } = params;
+  const [ideaId, setIdeaId] = useState<string | null>(null);
 
   const [idea, setIdea] = useState<IdeaSnapshot | null>(null);
   usePageTitle(idea ? `Refine — ${idea.title}` : "Refine");
@@ -167,12 +173,27 @@ export default function RefinePage({ params }: { params: { projectId: string } }
     toast("Conversation copied as markdown", "success");
   }
 
+  // Resolve the active idea for the clean /refine/[projectId] URL: legacy
+  // idea= fallback (then stripped), sessionStorage, or the project's
+  // approved/first idea from the API.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const id = await resolveProjectIdeaId(projectId, legacyIdeaId);
+      if (cancelled) return;
+      if (legacyIdeaId) cleanCurrentUrl(`/refine/${projectId}`);
+      setIdeaId(id);
+      if (!id) setError("No idea selected.");
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, legacyIdeaId]);
+
   const loadIdea = useCallback(async () => {
-    if (!ideaId) {
-      setError("No idea selected.");
-      return;
-    }
-    // E3: the idea, docs, and chat-history fetches are independent — fire
+    if (!ideaId) return;
+    rememberActiveIdea(projectId, ideaId);
+    // E3: the idea, docs, and chat-history fetches are independent - fire
     // them together instead of sequentially.
     const [ideaRes, docsRes, chatRes] = await Promise.allSettled([
       apiFetch(`/api/ideas/${ideaId}`),
@@ -190,7 +211,7 @@ export default function RefinePage({ params }: { params: { projectId: string } }
     const ideaResponse = ideaRes.value;
     const docsResponse = docsRes.value;
     const chatResponse = chatRes.value;
-    // apiFetch redirects to /login?next=… on 401; the guards below stop
+    // apiFetch redirects to /loginnext=… on 401; the guards below stop
     // further work.
     if (
       ideaResponse.status === 401 ||
@@ -261,6 +282,7 @@ export default function RefinePage({ params }: { params: { projectId: string } }
   }, [ideaId, projectId]);
 
   useEffect(() => {
+    if (!ideaId) return;
     // Pull any snapshot saved before a login redirect and restore the draft.
     const saved = consumeSavedState(locationKey()) as {
       messages?: ChatMessage[];
@@ -269,7 +291,7 @@ export default function RefinePage({ params }: { params: { projectId: string } }
     if (saved?.draft) setInput(saved.draft);
     if (saved?.messages?.length) savedStateRef.current = saved;
     loadIdea();
-  }, [loadIdea]);
+  }, [loadIdea, ideaId]);
 
   // M8: restore an autosaved draft from before a refresh or navigation.
   // The login-redirect snapshot above is newer and wins if both exist.
@@ -1218,7 +1240,8 @@ export default function RefinePage({ params }: { params: { projectId: string } }
           {ideaId && (
             <div className="pt-2">
               <Link
-                href={`/stitch/${projectId}?idea=${ideaId}`}
+                href={`/stitch/${projectId}`}
+                onClick={() => rememberActiveIdea(projectId, ideaId)}
                 className="btn-primary w-full !flex-col !items-stretch !gap-0.5 !px-5 !py-4 text-left"
               >
                 <span className="flex items-center justify-between gap-2 font-serif text-lg font-medium leading-tight">
