@@ -140,13 +140,6 @@ export const SETTING_DEFS = [
     env: "GITHUB_OAUTH_SECRET",
   },
   {
-    key: "GITHUB_TOKEN",
-    label: "GitHub Access Token",
-    hint: "Set automatically when you connect GitHub from the Export page. You can also paste a personal access token with repo scope here instead of using OAuth.",
-    secret: true,
-    env: "GITHUB_TOKEN",
-  },
-  {
     key: "DEV_NO_AUTH_UNTIL",
     label: "Dev login bypass until (optional)",
     hint: "While this names a future time (ISO date, e.g. 2026-11-28T05:00:00Z), login is off and every visitor uses the app as the owner. Settings, GitHub and share links still need a real login. Empty means normal login.",

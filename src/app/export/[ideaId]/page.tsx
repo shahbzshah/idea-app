@@ -1250,7 +1250,7 @@ export default function ExportPage() {
                 {disconnectConfirm && (
                   <ConfirmDialog
                     title="Disconnect GitHub?"
-                    message="This removes the shared GitHub connection for everyone. Pushes will stop working until someone reconnects."
+                    message="This disconnects your GitHub account. Pushes will stop working until you reconnect it."
                     confirmLabel="Disconnect"
                     onConfirm={() => {
                       setDisconnectConfirm(false);

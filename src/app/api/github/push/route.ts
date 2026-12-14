@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { getSetting } from "@/lib/settings";
+import { getGitHubConnection } from "@/lib/github-connection";
 import { buildExportPack } from "@/lib/export-pack";
 import {
   pushPackToGitHub,
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   const auth = await requireUser(req, { allowBypass: false });
   if ("response" in auth) return auth.response;
   // Any signed-in user may push their own idea's pack (buildExportPack is
-  // owner-scoped to auth.user.id); the GitHub connection itself is shared.
+  // owner-scoped to auth.user.id), using their own GitHub connection.
 
   try {
     const body = await req.json().catch(() => ({}));
@@ -48,13 +48,14 @@ export async function POST(req: Request) {
       );
     }
 
-    const token = await getSetting("GITHUB_TOKEN");
-    if (!token) {
+    const connection = await getGitHubConnection(auth.user.id);
+    if (!connection) {
       return NextResponse.json(
-        { error: "GitHub is not connected — connect it from the Export page first." },
-        { status: 401 }
+        { error: "GitHub is not connected for your account — connect it from the Export page first." },
+        { status: 409 }
       );
     }
+    const token = connection.token;
 
     const pack = await buildExportPack({
       ideaId,

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { chatJson } from "@/lib/ai";
-import { checkAiQuota } from "@/lib/ai-quota";
+import { checkAiAccess } from "@/lib/ai-quota";
 import { logAiUsage, estimateTokens } from "@/lib/usage";
 
 export const runtime = "nodejs";
@@ -90,13 +90,10 @@ export async function POST(req: Request) {
     );
   }
 
-  // Check AI quota.
-  const quotaOk = await checkAiQuota(auth.user.id);
-  if (!quotaOk) {
-    return NextResponse.json(
-      { error: "Daily AI quota reached. Try again tomorrow." },
-      { status: 429 }
-    );
+  // Check email verification + AI quota.
+  const aiGate = await checkAiAccess(auth.user.id);
+  if (!aiGate.ok) {
+    return NextResponse.json({ error: aiGate.error }, { status: aiGate.status });
   }
 
   // Build a compact summary of each upload: filename + extracted visible text.

@@ -14,6 +14,7 @@ export interface SessionUser {
   id: string;
   email: string;
   name?: string | null;
+  emailVerified?: boolean;
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -57,6 +58,39 @@ export async function verifyPassword(
   return bcrypt.compare(password, hash);
 }
 
+/**
+ * Email verification token: short-lived signed JWT carrying the user id and
+ * email with a dedicated purpose claim, so it can't be used as a session.
+ */
+export async function createEmailVerificationToken(user: {
+  id: string;
+  email: string;
+}): Promise<string> {
+  return new SignJWT({ id: user.id, email: user.email, purpose: "verify-email" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("24h")
+    .sign(await getSecret());
+}
+
+export async function verifyEmailVerificationToken(
+  token: string
+): Promise<{ userId: string; email: string } | null> {
+  try {
+    const { payload } = await jwtVerify(token, await getSecret());
+    if (
+      payload.purpose !== "verify-email" ||
+      typeof payload.id !== "string" ||
+      typeof payload.email !== "string"
+    ) {
+      return null;
+    }
+    return { userId: payload.id, email: payload.email };
+  } catch {
+    return null;
+  }
+}
+
 /** Session lifetime: admins get 24 h, everyone else 7 days. */
 export function sessionMaxAgeSeconds(isAdmin = false): number {
   return isAdmin ? 24 * 3600 : 7 * 24 * 3600;
@@ -94,12 +128,17 @@ export async function getSessionUser(req: Request): Promise<SessionUser | null> 
     // (password change / reset bumps sessionVersion).
     const user = await prisma.user.findUnique({
       where: { id: payload.id },
-      select: { id: true, email: true, name: true, sessionVersion: true },
+      select: { id: true, email: true, name: true, sessionVersion: true, emailVerifiedAt: true },
     });
     if (!user) return null;
     const tokenSv = typeof payload.sv === "number" ? payload.sv : 0;
     if (tokenSv !== user.sessionVersion) return null;
-    return { id: user.id, email: user.email, name: user.name };
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      emailVerified: !!user.emailVerifiedAt,
+    };
   } catch (err) {
     // A misconfigured AUTH_SECRET is a deployment problem, not a bad token:
     // let it surface instead of silently treating everyone as signed out.
@@ -167,10 +206,13 @@ export async function isDevNoAuthActive(): Promise<boolean> {
 /** The owner user row, or null. Used only by the dev bypass. */
 async function getOwnerUser(): Promise<SessionUser | null> {
   const owner = (process.env.ADMIN_EMAIL || "megahent8@gmail.com").toLowerCase();
-  return prisma.user.findFirst({
+  const user = await prisma.user.findFirst({
     where: { email: owner },
-    select: { id: true, email: true, name: true },
+    select: { id: true, email: true, name: true, emailVerifiedAt: true },
   });
+  return user
+    ? { id: user.id, email: user.email, name: user.name, emailVerified: !!user.emailVerifiedAt }
+    : null;
 }
 
 /** Session user, or the owner when the dev bypass is active. */
@@ -192,7 +234,7 @@ export async function requireUser(
   if (user) return { user };
   // Sensitive routes pass allowBypass: false — they always need a real
   // session, even while the dev bypass is on (Settings holds the keys,
-  // GitHub push/disconnect spend the shared token).
+  // GitHub push/disconnect use the signed-in user's own connection).
   if (opts?.allowBypass === false || !(await isDevNoAuthActive())) {
     return {
       response: NextResponse.json({ error: "Not signed in." }, { status: 401 }),

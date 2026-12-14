@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkAiQuota } from "@/lib/ai-quota";
+import { checkAiAccess } from "@/lib/ai-quota";
 import { completeAiUsage, estimateTokens, logAiUsage } from "@/lib/usage";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -136,12 +136,10 @@ export async function POST(req: Request) {
   const auth = await requireUser(req);
   if ("response" in auth) return auth.response;
 
-  // Cost cap: gate BEFORE the AI call (fixplan finding 5).
-  if (!(await checkAiQuota(auth.user.id))) {
-    return NextResponse.json(
-      { error: "Daily AI quota exceeded." },
-      { status: 429 }
-    );
+  // Cost cap + email verification: gate BEFORE the AI call (fixplan finding 5).
+  const aiGate = await checkAiAccess(auth.user.id);
+  if (!aiGate.ok) {
+    return NextResponse.json({ error: aiGate.error }, { status: aiGate.status });
   }
 
   try {

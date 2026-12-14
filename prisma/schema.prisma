@@ -22,8 +22,25 @@ model User {
   /// Bumped on password change/reset; a session token with an older value is
   /// rejected, so resetting a password logs out every existing session.
   sessionVersion Int     @default(0)
+  /// Set when the user clicks the link in their verification email. AI routes
+  /// return 403 until this is set (new accounts are unverified).
+  emailVerifiedAt DateTime?
   aiConfig     UserAiConfig?
+  githubConnection GitHubConnection?
   resetTokens  PasswordResetToken[]
+}
+
+/// Per-user GitHub OAuth connection. The token is encrypted with the app
+/// secret; a user can only ever push with their own connection.
+model GitHubConnection {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  login     String
+  tokenEnc  String
+  scopes    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model RefineMessage {

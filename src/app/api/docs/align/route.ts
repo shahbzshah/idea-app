@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { checkAiQuota } from "@/lib/ai-quota";
+import { checkAiAccess } from "@/lib/ai-quota";
 import { generateDocForIdea, STACK_SENSITIVE_KINDS } from "@/lib/docgen";
 import { applicableKinds } from "@/lib/constants";
 import { AIConfigError } from "@/lib/ai";
@@ -26,11 +26,9 @@ export async function POST(req: Request) {
   if ("response" in auth) return auth.response;
 
   // AI calls go through the daily per-user quota, same as /api/docs/generate.
-  if (!(await checkAiQuota(auth.user.id))) {
-    return NextResponse.json(
-      { error: "Daily AI quota exceeded." },
-      { status: 429 }
-    );
+  const aiGate = await checkAiAccess(auth.user.id);
+  if (!aiGate.ok) {
+    return NextResponse.json({ error: aiGate.error }, { status: aiGate.status });
   }
 
   try {

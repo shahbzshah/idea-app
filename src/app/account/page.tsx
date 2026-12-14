@@ -32,10 +32,19 @@ export default function AccountPage() {
   const [stitchKeyInput, setStitchKeyInput] = useState("");
   const [stitchBusy, setStitchBusy] = useState(false);
   const [stitchNotice, setStitchNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  // Email verification state (AI routes return 403 until verified).
+  const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
+  const [verifySending, setVerifySending] = useState(false);
+  const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
       try {
+        const meRes = await apiFetch("/api/auth/me", undefined, { redirectOn401: false }).catch(() => null);
+        if (meRes?.ok) {
+          const meJson = (await meRes.json().catch(() => ({}))) as { user?: { emailVerified?: boolean } | null };
+          if (meJson.user) setEmailVerified(!!meJson.user.emailVerified);
+        }
         const res = await apiFetch("/api/me/ai-config");
         if (res.status === 401) return;
         const json = (await res.json().catch(() => ({}))) as { config?: AiConfig };
@@ -52,6 +61,21 @@ export default function AccountPage() {
       }
     })();
   }, []);
+
+  async function resendVerification() {
+    setVerifySending(true);
+    setVerifyNotice(null);
+    try {
+      const res = await apiFetch("/api/auth/verify-email/send", { method: "POST" });
+      const json = (await res.json().catch(() => ({}))) as { error?: string; sent?: boolean };
+      if (!res.ok) throw new Error(json.error || "Could not send the verification email.");
+      setVerifyNotice("Verification email sent — check your inbox.");
+    } catch (err) {
+      setVerifyNotice(err instanceof Error ? err.message : "Could not send the verification email.");
+    } finally {
+      setVerifySending(false);
+    }
+  }
 
   async function save() {
     setSaving(true);
@@ -231,6 +255,25 @@ export default function AccountPage() {
           Your key is stored encrypted and never shown again.
         </p>
       </div>
+
+      {emailVerified === false && (
+        <div className="mb-4 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+          <p className="text-foreground">
+            Verify your email address to use AI features. Check your inbox for the verification link.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={resendVerification}
+              disabled={verifySending}
+              className="btn-ghost px-3 py-1.5 text-sm"
+            >
+              {verifySending ? "Sending…" : "Resend verification email"}
+            </button>
+            {verifyNotice && <span className="text-muted-foreground">{verifyNotice}</span>}
+          </div>
+        </div>
+      )}
 
       {notice && (
         <p

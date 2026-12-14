@@ -22,8 +22,8 @@ function cookie(name: string, value: string, maxAge: number): string {
 export async function GET(req: Request) {
   const auth = await requireUser(req, { allowBypass: false });
   if ("response" in auth) return auth.response;
-  // Any signed-in user may connect: the token is shared (one token in
-  // Settings), so connecting as the same GitHub account is equivalent.
+  // Each user connects their own GitHub account; the callback stores the
+  // token on this user's GitHubConnection, bound by id in the state cookie.
 
   const clientId = await getSetting("GITHUB_OAUTH_CLIENT_ID");
   if (!clientId) {
@@ -49,7 +49,9 @@ export async function GET(req: Request) {
   authorize.searchParams.set("state", state);
 
   const res = NextResponse.redirect(authorize);
-  res.headers.append("Set-Cookie", cookie("github_oauth_state", state, 600));
+  // Bind the random state to the signed-in user: the callback refuses a
+  // state cookie that belongs to a different account.
+  res.headers.append("Set-Cookie", cookie("github_oauth_state", `${state}.${auth.user.id}`, 600));
   res.headers.append("Set-Cookie", cookie("github_oauth_return", safeReturnTo, 600));
   return res;
 }

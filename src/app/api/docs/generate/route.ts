@@ -6,7 +6,7 @@ import {
   snapshotDocVersion,
 } from "@/lib/docgen";
 import { requireUser } from "@/lib/auth";
-import { checkAiQuota } from "@/lib/ai-quota";
+import { checkAiAccess } from "@/lib/ai-quota";
 import { estimateTokens, logAiUsage } from "@/lib/usage";
 import { AIConfigError, chatStream } from "@/lib/ai";
 import { DOC_KINDS } from "@/lib/constants";
@@ -21,11 +21,9 @@ export async function POST(req: Request) {
   const auth = await requireUser(req);
   if ("response" in auth) return auth.response;
 
-  if (!(await checkAiQuota(auth.user.id))) {
-    return NextResponse.json(
-      { error: "Daily AI quota exceeded." },
-      { status: 429 }
-    );
+  const aiGate = await checkAiAccess(auth.user.id);
+  if (!aiGate.ok) {
+    return NextResponse.json({ error: aiGate.error }, { status: aiGate.status });
   }
 
   try {

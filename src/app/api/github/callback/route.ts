@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { getSetting, setSetting } from "@/lib/settings";
-import { githubCallbackUrl } from "@/lib/github";
+import { getSetting } from "@/lib/settings";
+import { getGitHubLogin, githubCallbackUrl } from "@/lib/github";
+import { saveGitHubConnection } from "@/lib/github-connection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ function clearCookie(name: string): string {
 export async function GET(req: Request) {
   const auth = await requireUser(req, { allowBypass: false });
   if ("response" in auth) return auth.response;
-  // Any signed-in user may complete the connect flow (see auth route).
+  // The state cookie was bound to this user id when the flow started.
 
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
@@ -52,7 +53,15 @@ export async function GET(req: Request) {
     return res;
   };
 
-  if (!code || !state || !savedState || state !== savedState) {
+  const [savedNonce, savedUserId] = (savedState ?? "").split(".");
+  if (
+    !code ||
+    !state ||
+    !savedNonce ||
+    !savedUserId ||
+    state !== savedNonce ||
+    savedUserId !== auth.user.id
+  ) {
     return fail("GitHub sign-in did not complete — try connecting again.");
   }
 
@@ -86,7 +95,9 @@ export async function GET(req: Request) {
         "GitHub did not return an access token.";
       return fail(message);
     }
-    await setSetting("GITHUB_TOKEN", token);
+    const login = await getGitHubLogin(token);
+    const scopes = (data as { scope?: string }).scope ?? "repo";
+    await saveGitHubConnection(auth.user.id, { token, login, scopes });
   } catch (err) {
     return fail(
       err instanceof Error ? err.message : "Could not finish the GitHub connection."

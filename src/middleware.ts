@@ -36,6 +36,8 @@ const COOKIE_NAME = "tt_session";
 const WINDOW_MS = 60_000; // 1 minute
 const AUTH_LIMIT = 5; // /api/auth/* — brute-force protection
 const AI_LIMIT = 30; // AI + scan routes — cost protection
+const SIGNUP_WINDOW_MS = 15 * 60_000; // account creation — anti-abuse
+const SIGNUP_LIMIT = 5;
 
 // Prefixes for expensive AI/scan endpoints.
 const AI_RATE_LIMITED = [
@@ -50,7 +52,7 @@ const AI_RATE_LIMITED = [
 type Bucket = { count: number; resetAt: number };
 const buckets = new Map<string, Bucket>();
 
-function hitRateLimit(key: string, max: number): boolean {
+function hitRateLimit(key: string, max: number, windowMs = WINDOW_MS): boolean {
   const now = Date.now();
   // Lazy pruning so the map can't grow without bound on long-lived servers.
   if (buckets.size > 10000) {
@@ -60,7 +62,7 @@ function hitRateLimit(key: string, max: number): boolean {
   }
   const existing = buckets.get(key);
   if (!existing || now >= existing.resetAt) {
-    buckets.set(key, { count: 1, resetAt: now + WINDOW_MS });
+    buckets.set(key, { count: 1, resetAt: now + windowMs });
     return false;
   }
   existing.count += 1;
@@ -73,21 +75,34 @@ function clientIp(req: NextRequest): string {
   return "unknown";
 }
 
-function rateLimitResponse(): NextResponse {
+function rateLimitResponse(retryAfter = 60): NextResponse {
   return NextResponse.json(
-    { error: "Too many requests — please wait a minute and try again." },
-    { status: 429, headers: { "Retry-After": "60" } }
+    { error: "Too many requests — please wait and try again." },
+    { status: 429, headers: { "Retry-After": String(retryAfter) } }
   );
 }
 
-function isRateLimitedRoute(pathname: string): { key: string; max: number } | null {
+function isRateLimitedRoute(
+  pathname: string
+): { key: string; max: number; windowMs?: number; retryAfter?: number } | null {
+  // Account creation has its own longer window, so a bot can't mint accounts
+  // at the same rate it can retry a login.
+  if (pathname === "/api/auth/register") {
+    return {
+      key: "signup",
+      max: SIGNUP_LIMIT,
+      windowMs: SIGNUP_WINDOW_MS,
+      retryAfter: SIGNUP_WINDOW_MS / 1000,
+    };
+  }
   // Strict bucket only for credential-bearing routes. /api/auth/me is called
   // on every page load — rate-limiting it logs real users out (audit #5).
   if (
     pathname === "/api/auth/login" ||
-    pathname === "/api/auth/register" ||
     pathname === "/api/auth/forgot-password" ||
-    pathname === "/api/auth/reset-password"
+    pathname === "/api/auth/reset-password" ||
+    pathname === "/api/auth/verify-email" ||
+    pathname === "/api/auth/verify-email/send"
   ) {
     return { key: "auth", max: AUTH_LIMIT };
   }
@@ -106,7 +121,7 @@ export default function middleware(req: NextRequest) {
     const rule = isRateLimitedRoute(pathname);
     if (rule) {
       const key = `${rule.key}:${clientIp(req)}`;
-      if (hitRateLimit(key, rule.max)) return rateLimitResponse();
+      if (hitRateLimit(key, rule.max, rule.windowMs)) return rateLimitResponse(rule.retryAfter);
     }
     return NextResponse.next();
   }

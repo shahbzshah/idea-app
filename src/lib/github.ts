@@ -3,9 +3,8 @@
  * one) and pushes the pack's files as a single commit via the Git Data API
  * — one tree, one commit, not one API call per file.
  *
- * Auth is a user OAuth token (from the Export-page connect flow) or a
- * pasted personal access token with `repo` scope, both stored encrypted
- * in Settings as GITHUB_TOKEN. The token never leaves the server.
+ * Auth is the requesting user's own OAuth token (see lib/github-connection:
+ * stored per user, encrypted). The token never leaves the server.
  */
 
 const API = "https://api.github.com";

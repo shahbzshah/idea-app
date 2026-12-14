@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { checkAiQuota } from "@/lib/ai-quota";
+import { checkAiAccess } from "@/lib/ai-quota";
 import { requireUser } from "@/lib/auth";
 import { appDetails } from "@/lib/hunter/scraper";
 import { understandMedia, type UnderstandingDraft } from "@/lib/hunter/understanding";
@@ -306,8 +306,9 @@ export async function POST(req: Request) {
       const oneLiner = typeof body.oneLiner === "string" ? body.oneLiner.trim() : "";
       const fallbackText = oneLiner || originalName || "";
       // Cost cap (fixplan finding 5): gate BEFORE the vision call.
-      if (!(await checkAiQuota(user.id))) {
-        return NextResponse.json({ error: "Daily AI quota exceeded." }, { status: 429 });
+      const aiGate = await checkAiAccess(user.id);
+      if (!aiGate.ok) {
+        return NextResponse.json({ error: aiGate.error }, { status: aiGate.status });
       }
       const attemptId = await logAiUsage({
         userId: user.id,

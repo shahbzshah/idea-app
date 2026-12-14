@@ -6,6 +6,7 @@ import {
   sessionCookie,
   validatePassword,
 } from "@/lib/auth";
+import { sendVerificationEmail } from "@/lib/email-verification";
 
 export async function POST(req: Request) {
   const { email, password, name } = await req.json().catch(() => ({}));
@@ -44,8 +45,12 @@ export async function POST(req: Request) {
     select: { id: true, email: true, name: true },
   });
 
+  // New accounts are unverified until they click the emailed link; AI routes
+  // return 403 in the meantime. A failed send never fails registration.
+  const verificationSent = await sendVerificationEmail(user);
+
   const token = await createSessionToken(user);
-  const res = NextResponse.json({ user });
+  const res = NextResponse.json({ user, verificationSent });
   res.headers.set("Set-Cookie", sessionCookie(token));
   return res;
 }
