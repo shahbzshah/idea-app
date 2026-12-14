@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
     const base =
       process.env.NEXT_PUBLIC_APP_URL || "https://app-green-ten-35.vercel.app";
-    const resetUrl = `${base}/reset-password/${token.token}`;
+    const resetUrl = `${base}/reset-password?token=${token.token}`;
 
     try {
       await sendEmail(

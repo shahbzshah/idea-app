@@ -1,7 +1,7 @@
 /**
  * Routes that render completely bare (no AppHeader/nav/footer/drawers/tour/
  * shortcuts/toasts) — just the auth card. Shared by server middleware/layout
- * and the client AppShell so the logged-out view never flashes app chrome.
+ * and the client HeaderSwitch so the logged-out view never flashes app chrome.
  */
 export function isBareAuthPath(pathname: string): boolean {
   const path = (pathname || "").split("?")[0].split("#")[0];

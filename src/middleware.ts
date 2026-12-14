@@ -81,6 +81,19 @@ export default function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // Legacy ?idea= links on /refine/[projectId] and /stitch/[projectId] move
+  // to the clean path /.../[projectId]/[ideaId] before rendering.
+  const legacyStep = pathname.match(/^\/(refine|stitch)\/([^/]+)$/);
+  const legacyIdea = req.nextUrl.searchParams.get("idea")?.trim();
+  if (legacyStep && legacyIdea) {
+    return NextResponse.redirect(
+      new URL(
+        `/${legacyStep[1]}/${encodeURIComponent(legacyStep[2])}/${encodeURIComponent(legacyIdea)}`,
+        req.url
+      )
+    );
+  }
+
   // Page auth: protected pages need a session cookie.
   if (isProtectedPage(pathname) && !req.cookies.get(COOKIE_NAME)?.value) {
     return NextResponse.redirect(new URL("/login", req.url));

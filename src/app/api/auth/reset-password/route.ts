@@ -21,7 +21,14 @@ export async function POST(req: Request) {
   if (!newPassword || typeof newPassword !== "string") {
     return NextResponse.json({ error: "New password is required." }, { status: 400 });
   }
-  const pwError = validatePassword(newPassword);
+  // Look up the token's user for the identity check without claiming the token.
+  const resetRecord = await prisma.passwordResetToken
+    .findUnique({
+      where: { token },
+      select: { user: { select: { email: true, name: true } } },
+    })
+    .catch(() => null);
+  const pwError = validatePassword(newPassword, resetRecord?.user ?? null);
   if (pwError) {
     return NextResponse.json({ error: pwError }, { status: 400 });
   }

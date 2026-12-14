@@ -53,6 +53,7 @@ export async function GET(req: Request) {
         status: true,
         updatedAt: true,
         _count: { select: { ideas: true } },
+        ideas: { select: { id: true, status: true } },
       },
     }),
     prisma.scanJob.findMany({
@@ -82,6 +83,8 @@ export async function GET(req: Request) {
       status: p.status,
       updatedAt: p.updatedAt.toISOString(),
       ideasCount: p._count.ideas,
+      primaryIdeaId:
+        (p.ideas.find((i) => i.status === "approved") ?? p.ideas[0])?.id ?? null,
     })),
     recentScans: recentScans.map((s) => ({
       id: s.id,

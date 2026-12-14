@@ -14,6 +14,7 @@
     "test:worker": "node scripts/worker-test.mjs",
     "test:color": "node scripts/color-test.mjs",
     "test:security": "node scripts/security-test.mjs",
+    "test:password": "node scripts/password-test.mjs",
     "palette:lab": "node scripts/palette-lab.mjs",
     "palette:calibrate": "node scripts/calibrate.mjs",
     "postinstall": "prisma generate"

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { usePageTitle } from "@/lib/usePageTitle";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ChangePasswordCard from "@/components/ChangePasswordCard";
 import { Card, LoadingState } from "@/components/ui";
 
 type AiConfig = {
@@ -34,6 +35,10 @@ export default function AccountPage() {
   const [stitchNotice, setStitchNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   // Email verification state (AI routes return 403 until verified).
   const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
+  const [accountIdentity, setAccountIdentity] = useState<{
+    email?: string | null;
+    name?: string | null;
+  } | null>(null);
   const [verifySending, setVerifySending] = useState(false);
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
 
@@ -42,8 +47,13 @@ export default function AccountPage() {
       try {
         const meRes = await apiFetch("/api/auth/me", undefined, { redirectOn401: false }).catch(() => null);
         if (meRes?.ok) {
-          const meJson = (await meRes.json().catch(() => ({}))) as { user?: { emailVerified?: boolean } | null };
-          if (meJson.user) setEmailVerified(!!meJson.user.emailVerified);
+          const meJson = (await meRes.json().catch(() => ({}))) as {
+            user?: { email?: string; name?: string | null; emailVerified?: boolean } | null;
+          };
+          if (meJson.user) {
+            setEmailVerified(!!meJson.user.emailVerified);
+            setAccountIdentity({ email: meJson.user.email, name: meJson.user.name });
+          }
         }
         const res = await apiFetch("/api/me/ai-config");
         if (res.status === 401) return;
@@ -444,6 +454,8 @@ export default function AccountPage() {
           )}
         </div>
       </Card>
+
+      <ChangePasswordCard identity={accountIdentity} />
 
       {confirmRemove && (
         <ConfirmDialog

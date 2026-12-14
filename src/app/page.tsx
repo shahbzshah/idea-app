@@ -6,7 +6,6 @@ import Link from "next/link";
 import { timeAgo } from "@/lib/hunter/ui";
 import { estimatedRevenue } from "@/lib/hunter/revenueEstimate";
 import { useEscapeClose } from "@/lib/shortcuts";
-import { rememberActiveIdea } from "@/lib/client-state";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import NewBadge from "@/components/NewBadge";
@@ -865,9 +864,6 @@ export default function HunterPage() {
       const data = await res.json();
       if (data.refineUrl) {
         showToast("Sent to Step 2: Refine");
-        if (data.projectId && data.ideaId) {
-          rememberActiveIdea(data.projectId, data.ideaId);
-        }
         router.push(data.refineUrl);
       }
     } finally {

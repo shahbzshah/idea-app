@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui";
 import { usePageTitle } from "@/lib/usePageTitle";
-import { absorbLegacyReturnTo, consumeReturnTo } from "@/lib/client-state";
+import { absorbLegacyNext, consumeLoginNext } from "@/lib/client-state";
+import { validatePassword } from "@/lib/password-policy";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -23,11 +24,16 @@ export default function RegisterPage() {
   }, [error]);
 
   useEffect(() => {
-    absorbLegacyReturnTo("/register");
+    absorbLegacyNext("/register");
   }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const policyError = validatePassword(password, { email, name });
+    if (policyError) {
+      setError(policyError);
+      return;
+    }
     setError("");
     setBusy(true);
     try {
@@ -47,7 +53,7 @@ export default function RegisterPage() {
         setError(data.message);
         return;
       }
-      const savedTarget = consumeReturnTo();
+      const savedTarget = consumeLoginNext();
       router.push(savedTarget && savedTarget !== "/register" ? savedTarget : "/");
       router.refresh();
     } finally {
@@ -137,7 +143,7 @@ export default function RegisterPage() {
                 id="register-password"
                 type={showPassword ? "text" : "password"}
                 required
-                minLength={6}
+                minLength={10}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

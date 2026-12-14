@@ -52,6 +52,7 @@ const AUTH_PATHS = [
   "/api/auth/login",
   "/api/auth/forgot-password",
   "/api/auth/reset-password",
+  "/api/auth/change-password",
   "/api/auth/verify-email",
   "/api/auth/verify-email/send",
 ];

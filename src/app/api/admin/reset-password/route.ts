@@ -24,16 +24,18 @@ export async function POST(req: Request) {
   if (!newPassword || typeof newPassword !== "string") {
     return NextResponse.json({ error: "New password is required." }, { status: 400 });
   }
-  const pwError = validatePassword(newPassword);
-  if (pwError) {
-    return NextResponse.json({ error: pwError }, { status: 400 });
-  }
-
   const user = await prisma.user.findFirst({
     where: { email: { equals: email.trim(), mode: "insensitive" } },
   });
   if (!user) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });
+  }
+  const pwError = validatePassword(newPassword, {
+    email: user.email,
+    name: user.name,
+  });
+  if (pwError) {
+    return NextResponse.json({ error: pwError }, { status: 400 });
   }
 
   await prisma.user.update({

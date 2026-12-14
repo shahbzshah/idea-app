@@ -21,58 +21,29 @@ function SkipLink() {
 }
 
 /**
- * Chooses the layout chrome for the current route:
- * - auth pages: bare shell — only the page content (auth card), no header,
- *   nav, footer, drawers, onboarding, shortcuts or toasts;
- * - public share pages: no AppHeader, keeps the simple footer;
- * - everything else: the full app shell.
+ * Layout chrome gate.
+ * - Auth routes (/login, /register, /forgot-password, /reset-password,
+ *   /verify...) render children only: no header, sidebar, dock, footer,
+ *   onboarding, shortcuts or toasts.
+ * - /share also stays bare (no app chrome).
+ * - Everywhere else gets the full AppHeader + Footer + overlays.
  *
- * `initialPath` is computed server-side from the middleware x-pathname header
- * so the first HTML response on an auth route already has no chrome (no flash
- * before hydration). usePathname then keeps client-side navigation correct.
+ * initialPath comes from the middleware x-pathname header so the very first
+ * server-rendered HTML already has no chrome on auth/share routes (no flash);
+ * usePathname keeps client-side navigation correct afterwards.
  */
-export default function AppShell({
+export default function HeaderSwitch({
   initialPath = "",
   children,
 }: {
   initialPath?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const pathname = usePathname();
   const path = pathname || initialPath;
-  const bare = isBareAuthPath(path);
 
-  if (bare) {
-    return (
-      <main
-        id="main"
-        tabIndex={-1}
-        className="flex min-h-dvh flex-1 flex-col outline-none"
-      >
-        {children}
-      </main>
-    );
-  }
-
-  const share = path.startsWith("/share");
-
-  if (share) {
-    return (
-      <>
-        <SkipLink />
-        <main
-          id="main"
-          tabIndex={-1}
-          className="flex-1 outline-none lg:pb-24"
-        >
-          {children}
-        </main>
-        <Footer />
-        <Onboarding />
-        <ToastViewport />
-        <ShortcutProvider />
-      </>
-    );
+  if (isBareAuthPath(path) || path.startsWith("/share")) {
+    return <>{children}</>;
   }
 
   return (

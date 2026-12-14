@@ -47,6 +47,9 @@ jobs:
       - name: Security / URL guard tests
         run: npm run test:security
 
+      - name: Password policy tests
+        run: npm run test:password
+
       - name: Palette engine tests
         run: npm run test:color
 

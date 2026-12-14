@@ -21,12 +21,6 @@ function clearCookie(name: string): string {
   return `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`;
 }
 
-/** One-minute flash cookie read (and cleared) by the export page. */
-function flashCookie(name: string, value: string, maxAge = 60): string {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
-}
-
 /**
  * GET /api/github/callback?code=...&state=... — GitHub sends the user back
  * here after authorizing. Verifies the state cookie, exchanges the code
@@ -48,13 +42,14 @@ export async function GET(req: Request) {
     returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
 
   const fail = (message: string) => {
-    // Redirect to the clean return path and carry the error in a short-lived
-    // flash cookie (legacy github=error&msg= links still parse client-side).
-    const res = NextResponse.redirect(new URL(safeReturnTo, url.origin));
+    const res = NextResponse.redirect(
+      new URL(
+        `${safeReturnTo}${safeReturnTo.includes("?") ? "&" : "?"}github=error&msg=${encodeURIComponent(message)}`,
+        url.origin
+      )
+    );
     res.headers.append("Set-Cookie", clearCookie("github_oauth_state"));
     res.headers.append("Set-Cookie", clearCookie("github_oauth_return"));
-    res.headers.append("Set-Cookie", flashCookie("github_oauth_flash", "error"));
-    res.headers.append("Set-Cookie", flashCookie("github_oauth_msg", message));
     return res;
   };
 
@@ -109,9 +104,13 @@ export async function GET(req: Request) {
     );
   }
 
-  const res = NextResponse.redirect(new URL(safeReturnTo, url.origin));
+  const res = NextResponse.redirect(
+    new URL(
+      `${safeReturnTo}${safeReturnTo.includes("?") ? "&" : "?"}github=connected`,
+      url.origin
+    )
+  );
   res.headers.append("Set-Cookie", clearCookie("github_oauth_state"));
   res.headers.append("Set-Cookie", clearCookie("github_oauth_return"));
-  res.headers.append("Set-Cookie", flashCookie("github_oauth_flash", "connected"));
   return res;
 }

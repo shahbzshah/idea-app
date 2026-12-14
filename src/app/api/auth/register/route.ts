@@ -20,12 +20,16 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  const pwError = validatePassword(password);
+  const normalized = email.trim().toLowerCase();
+  const displayName = typeof name === "string" && name.trim() ? name.trim() : null;
+  const pwError = validatePassword(password, {
+    email: normalized,
+    name: displayName,
+  });
   if (pwError) {
     return NextResponse.json({ error: pwError }, { status: 400 });
   }
 
-  const normalized = email.trim().toLowerCase();
   const existing = await prisma.user.findUnique({
     where: { email: normalized },
   });
@@ -43,7 +47,7 @@ export async function POST(req: Request) {
     data: {
       email: normalized,
       passwordHash: await hashPassword(password),
-      name: typeof name === "string" && name.trim() ? name.trim() : null,
+      name: displayName,
       isAdmin: adminCount === 0,
     },
     select: { id: true, email: true, name: true },

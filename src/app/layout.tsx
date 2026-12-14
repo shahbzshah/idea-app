@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Instrument_Sans, Spline_Sans_Mono } from "next/font/google";
-import AppShell from "@/components/AppShell";
+import HeaderSwitch from "@/components/HeaderSwitch";
 import "./globals.css";
 
 const noFlashScript = `(function(){try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}})()`;
@@ -77,7 +77,7 @@ export default function RootLayout({
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: extNoiseScript }} />
       </head>
       <body className="flex min-h-dvh flex-col">
-        <AppShell initialPath={pathname}>{children}</AppShell>
+        <HeaderSwitch initialPath={pathname}>{children}</HeaderSwitch>
       </body>
     </html>
   );

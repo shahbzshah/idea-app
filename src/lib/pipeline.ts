@@ -87,13 +87,13 @@ export function getPipelineProgress(project: PipelineProjectInput): PipelineProg
     {
       key: "refine",
       label: STEP_LABELS.refine,
-      href: `/refine/${project.id}`,
+      href: firstIdeaId ? `/refine/${project.id}/${firstIdeaId}` : `/refine/${project.id}`,
       done: refineDone,
     },
     {
       key: "design",
       label: STEP_LABELS.design,
-      href: `/stitch/${project.id}`,
+      href: firstIdeaId ? `/stitch/${project.id}/${firstIdeaId}` : `/stitch/${project.id}`,
       done: designDone,
     },
     {

@@ -23,7 +23,6 @@ import {
   readJson,
 } from "@/lib/api";
 import { useEscapeClose } from "@/lib/shortcuts";
-import { rememberActiveIdea } from "@/lib/client-state";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import QuotaIndicator from "@/components/QuotaIndicator";
@@ -406,9 +405,6 @@ export default function DocsPage() {
       const ideaData = await ideaRes.json();
       if (ideaRes.ok) {
         setIdea(ideaData.idea);
-        if (ideaData.idea?.projectId) {
-          rememberActiveIdea(ideaData.idea.projectId, ideaId);
-        }
         const upRes = await apiFetch(
           `/api/uploads?projectId=${ideaData.idea.projectId}`
         );
@@ -1607,8 +1603,7 @@ export default function DocsPage() {
       {/* Footer navigation */}
       <footer className="print-hide mt-6 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
         <Link
-          href={`/stitch/${idea.projectId}`}
-          onClick={() => rememberActiveIdea(idea.projectId, ideaId)}
+          href={`/stitch/${idea.projectId}/${ideaId}`}
           className="btn-ghost min-h-[44px] w-full justify-center px-4! py-2.5! sm:w-auto"
         >
           <span className="material-symbols text-[18px]">arrow_back</span>

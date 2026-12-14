@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui";
 import { usePageTitle } from "@/lib/usePageTitle";
-import { absorbLegacyReturnTo, consumeReturnTo } from "@/lib/client-state";
+import { absorbLegacyNext, consumeLoginNext } from "@/lib/client-state";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,7 +25,7 @@ export default function LoginPage() {
   // Legacy /loginnext=... links: move the target into sessionStorage and
   // clean the address bar. New redirects go straight to /login.
   useEffect(() => {
-    absorbLegacyReturnTo("/login");
+    absorbLegacyNext("/login");
   }, []);
 
   async function submit(e: React.FormEvent) {
@@ -45,8 +45,8 @@ export default function LoginPage() {
       }
       // apiFetch saved any in-progress state under the location key when the
       // session expired; the destination page restores it via consumeSavedState().
-      // The return target lives in sessionStorage (sanitized same-origin path).
-      const savedTarget = consumeReturnTo();
+      // Read + validate + clear the saved same-origin return path; fallback /.
+      const savedTarget = consumeLoginNext();
       const next = savedTarget && savedTarget !== "/login" ? savedTarget : "/";
       router.push(next);
       router.refresh();

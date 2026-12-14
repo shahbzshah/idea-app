@@ -26,6 +26,7 @@ type DashboardData = {
     status: string;
     updatedAt: string;
     ideasCount: number;
+    primaryIdeaId?: string | null;
   }>;
   recentScans: Array<{
     id: string;
@@ -36,9 +37,16 @@ type DashboardData = {
   }>;
 };
 
-function projectHref(p: { id: string; status: string }): string {
-  if (p.status === "design") return `/stitch/${p.id}`;
-  if (p.status === "refine" || p.status === "hunter") return `/refine/${p.id}`;
+function projectHref(p: {
+  id: string;
+  status: string;
+  primaryIdeaId?: string | null;
+}): string {
+  if (!p.primaryIdeaId) return "/history";
+  if (p.status === "design") return `/stitch/${p.id}/${p.primaryIdeaId}`;
+  if (p.status === "refine" || p.status === "hunter") {
+    return `/refine/${p.id}/${p.primaryIdeaId}`;
+  }
   return "/history";
 }
 

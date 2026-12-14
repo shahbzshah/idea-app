@@ -18,10 +18,6 @@ async function ownedProject(userId: string, id: string) {
       platform: true,
       coverageOverrides: true,
       coverageAi: true,
-      ideas: {
-        select: { id: true, title: true, status: true },
-        orderBy: { createdAt: "asc" },
-      },
     },
   });
 }

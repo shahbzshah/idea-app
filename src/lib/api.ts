@@ -1,16 +1,14 @@
 "use client";
 
-import { rememberReturnTo } from "@/lib/client-state";
-
 /**
  * Session-expiry handling for client pages.
  *
  * apiFetch(url, init, opts) behaves like fetch, except on a 401 it snapshots
- * in-progress state to sessionStorage (keyed by the current location) and
- * sends the user to the clean /login path. The return location is kept in
- * sessionStorage (tt:return-to), never in the URL. After signing in the user
- * lands back on that path, and the destination page calls
- * consumeSavedState(locationKey) to restore the draft.
+ * in-progress state to sessionStorage (keyed by the current location), stores
+ * the return path in sessionStorage "loginNext", and sends the user to the
+ * clean /login path. After signing in the user lands back on that path, and
+ * the destination page calls consumeSavedState(locationKey) to restore the
+ * draft.
  */
 
 const PREFIX = "tt:saved-state:";
@@ -57,9 +55,13 @@ export async function apiFetch(
         })
       );
     } catch {
-      // storage full/blocked — rememberReturnTo below still gets the user back
+      // storage full/blocked — the clean /login redirect still works
     }
-    rememberReturnTo(returnPath);
+    try {
+      sessionStorage.setItem("loginNext", returnPath);
+    } catch {
+      /* storage blocked */
+    }
     window.location.href = "/login";
   }
   return res;

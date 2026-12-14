@@ -5,11 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ONBOARD_EVENT } from "@/lib/shortcuts";
 import { readJson } from "@/lib/api";
-import {
-  forgetReturnTo,
-  rememberActiveIdea,
-  resolveProjectIdeaId,
-} from "@/lib/client-state";
+import { forgetLoginNext } from "@/lib/client-state";
 import QuotaIndicator from "@/components/QuotaIndicator";
 import PipelineStepper, {
   PIPELINE_STEPS,
@@ -165,17 +161,14 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
   useEffect(() => {
     let cancelled = false;
     async function resolve() {
-      const projectMatch = effectivePath.match(/^\/(refine|stitch)\/([^/?#]+)/);
+      const projectMatch = effectivePath.match(
+        /^\/(refine|stitch)\/([^/?#]+)\/([^/?#]+)/
+      );
       const ideaMatch = effectivePath.match(/^\/(docs|export)\/([^/?#]+)/);
-      const legacyIdea =
-        typeof window !== "undefined"
-          ? new URLSearchParams(window.location.search).get("idea")
-          : null;
       try {
         if (projectMatch) {
           const projectId = projectMatch[2];
-          const ideaId =
-            (await resolveProjectIdeaId(projectId, legacyIdea)) ?? undefined;
+          const ideaId = projectMatch[3];
           let projectName: string | undefined;
           let ideaTitle: string | undefined;
           try {
@@ -184,13 +177,11 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
           } catch {
             /* leave unnamed */
           }
-          if (ideaId) {
-            try {
-              const d = await readJson(await fetch(`/api/ideas/${ideaId}`));
-              ideaTitle = d?.idea?.title;
-            } catch {
-              /* leave unnamed */
-            }
+          try {
+            const d = await readJson(await fetch(`/api/ideas/${ideaId}`));
+            ideaTitle = d?.idea?.title;
+          } catch {
+            /* leave unnamed */
           }
           if (!cancelled) setCtx({ projectId, ideaId, projectName, ideaTitle });
         } else if (ideaMatch) {
@@ -206,7 +197,6 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
             /* leave unnamed */
           }
           if (projectId) {
-            rememberActiveIdea(projectId, ideaId);
             try {
               const d = await readJson(await fetch(`/api/projects/${projectId}`));
               projectName = d?.project?.name;
@@ -361,7 +351,7 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    forgetReturnTo();
+    forgetLoginNext();
     setEmail(null);
     router.push("/login");
     router.refresh();
@@ -375,8 +365,8 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
   // only renders links for completed steps).
   const stepLinks: Array<string | null> = [
     "/",
-    ctx?.projectId ? `/refine/${ctx.projectId}` : null,
-    ctx?.projectId ? `/stitch/${ctx.projectId}` : null,
+    ctx?.projectId && ctx?.ideaId ? `/refine/${ctx.projectId}/${ctx.ideaId}` : null,
+    ctx?.projectId && ctx?.ideaId ? `/stitch/${ctx.projectId}/${ctx.ideaId}` : null,
     ctx?.ideaId ? `/docs/${ctx.ideaId}` : null,
     ctx?.ideaId ? `/export/${ctx.ideaId}` : null,
   ];
