@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { decryptValue, encryptValue } from "@/lib/settings";
+import { checkUrlShape } from "@/lib/url-safety";
 
 /**
  * Per-user AI provider config (BYOK). A user can point the AI adapter at
@@ -13,10 +14,16 @@ export type AiProvider = "nvidia" | "openai";
 export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
 export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
 
-/** Normalize a user-entered base URL: trim, strip trailing slashes. */
+/**
+ * Normalize a user-entered base URL: trim, strip trailing slashes, and
+ * validate. Throws UnsafeUrlError for non-https URLs and private/internal
+ * hosts — the server fetches this URL and sends the stored key to it.
+ */
 export function normalizeBaseUrl(raw?: string | null): string {
   const trimmed = (raw ?? "").trim().replace(/\/+$/, "");
-  return trimmed || DEFAULT_OPENAI_BASE_URL;
+  if (!trimmed) return DEFAULT_OPENAI_BASE_URL;
+  checkUrlShape(trimmed);
+  return trimmed;
 }
 
 export async function getStoredAiConfig(userId: string) {

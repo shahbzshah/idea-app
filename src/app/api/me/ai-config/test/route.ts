@@ -5,6 +5,7 @@ import {
   getStoredAiConfig,
   normalizeBaseUrl,
 } from "@/lib/user-ai";
+import { assertPublicUrl } from "@/lib/url-safety";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,19 @@ export async function POST(req: Request) {
     apiKey?: string;
   };
   const stored = await getStoredAiConfig(auth.user.id);
-  const baseUrl = normalizeBaseUrl(body.baseUrl ?? stored?.baseUrl);
+  let baseUrl: string;
+  try {
+    baseUrl = normalizeBaseUrl(body.baseUrl ?? stored?.baseUrl);
+    // Shape check above is synchronous; this resolves DNS too, so a public
+    // hostname that points at a private address is rejected before we send
+    // the key anywhere.
+    await assertPublicUrl(baseUrl);
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Base URL is not allowed." },
+      { status: 400 }
+    );
+  }
   let key = body.apiKey?.trim() || "";
   if (!key && stored?.apiKeyEnc) key = (await decryptStoredKey(stored.apiKeyEnc)) || "";
   if (!key) {
@@ -37,6 +50,8 @@ export async function POST(req: Request) {
   try {
     const res = await fetch(`${baseUrl}/models`, {
       headers: { Authorization: `Bearer ${key}` },
+      // A redirect could point at a private host that passed the shape check.
+      redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {

@@ -41,15 +41,14 @@ export async function PUT(req: Request) {
   const provider: AiProvider = body.provider === "openai" ? "openai" : "nvidia";
 
   if (provider === "openai") {
-    const baseUrl = normalizeBaseUrl(body.baseUrl);
-    let url: URL;
+    // normalizeBaseUrl rejects non-https URLs and private/internal hosts.
     try {
-      url = new URL(baseUrl);
-    } catch {
-      return NextResponse.json({ error: "Base URL must be a valid URL." }, { status: 400 });
-    }
-    if (url.protocol !== "https:" && url.protocol !== "http:") {
-      return NextResponse.json({ error: "Base URL must start with http:// or https://." }, { status: 400 });
+      normalizeBaseUrl(body.baseUrl);
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Base URL is not allowed." },
+        { status: 400 }
+      );
     }
   }
 

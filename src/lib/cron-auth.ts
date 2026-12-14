@@ -1,25 +1,27 @@
 import { createHash, createPublicKey, verify } from "crypto";
 import { getSetting, normalizePublicKeyPem } from "@/lib/settings";
 
-function bearerEquals(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 /**
- * Verify the daily cron job's authentication on an incoming request.
- * Accepts either the legacy CRON_SECRET bearer token or the Ed25519
- * body-bound signature (X-Cron-Timestamp + X-Cron-Signature headers).
+ * Verify the daily cron job's authentication.
+ *
+ * Only the Ed25519 body-bound signature is accepted:
+ *
+ *   message = timestamp \n METHOD \n path \n sha256(rawBody)
+ *
+ * The legacy `CRON_SECRET` bearer token and the timestamp-only signature
+ * (replayable inside the 5-minute freshness window) were removed — security
+ * list B4. A request that still presents a bearer gets a refusal and a log
+ * line so a leftover caller is visible.
  */
 export async function verifyCronAuth(
   req: Request,
   rawBody: string
 ): Promise<boolean> {
-  const secret = await getSetting("CRON_SECRET");
   const auth = req.headers.get("authorization") ?? "";
-  if (secret && bearerEquals(auth, `Bearer ${secret}`)) return true;
+  if (auth) {
+    // Bearer auth is gone; ignore it and judge only by the signature below.
+    console.warn("[cron-auth] ignored legacy Authorization bearer — only the body-bound signature is accepted");
+  }
 
   try {
     const raw = await getSetting("CRON_PUBLIC_KEY");
@@ -39,15 +41,7 @@ export async function verifyCronAuth(
       new URL(req.url).pathname,
       bodyHash,
     ].join("\n");
-    if (verify(null, Buffer.from(message, "utf8"), pub, sig)) return true;
-    // LEGACY fallback: timestamp-only message.
-    if (verify(null, Buffer.from(ts, "utf8"), pub, sig)) {
-      console.warn(
-        "[cron-auth] accepted legacy timestamp-only cron signature — fallback scheduled for removal"
-      );
-      return true;
-    }
-    return false;
+    return verify(null, Buffer.from(message, "utf8"), pub, sig);
   } catch {
     return false;
   }

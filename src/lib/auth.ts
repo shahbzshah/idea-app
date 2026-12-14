@@ -84,7 +84,10 @@ export async function getSessionUser(req: Request): Promise<SessionUser | null> 
       select: { id: true, email: true, name: true },
     });
     return user;
-  } catch {
+  } catch (err) {
+    // A misconfigured AUTH_SECRET is a deployment problem, not a bad token:
+    // let it surface instead of silently treating everyone as signed out.
+    if (err instanceof Error && err.message.startsWith("AUTH_SECRET")) throw err;
     return null;
   }
 }
@@ -132,8 +135,15 @@ export async function devNoAuthUntil(): Promise<number | null> {
   return value;
 }
 
-/** True while the dev login bypass is active. */
+/**
+ * True while the dev login bypass is active.
+ *
+ * Local development only. In production this is always false, whatever
+ * DEV_NO_AUTH_UNTIL says — a forgotten window would let anyone on the
+ * internet act as the owner.
+ */
 export async function isDevNoAuthActive(): Promise<boolean> {
+  if (process.env.NODE_ENV === "production") return false;
   const until = await devNoAuthUntil();
   return until !== null && Date.now() < until;
 }

@@ -20,6 +20,18 @@ let cachedAppSecret: string | null = null;
 
 export async function getAppSecret(): Promise<string> {
   if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET;
+
+  // Production must take the root secret from the environment. The DB
+  // fallback below stores the key that signs sessions and encrypts every
+  // saved API key in plaintext, in the same database it protects — a single
+  // leak would expose both. Local development keeps the fallback for
+  // zero-config first runs.
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "AUTH_SECRET is not set. Set AUTH_SECRET in the environment (use the current APP_SECRET value so existing sessions and encrypted keys keep working, then delete the APP_SECRET row)."
+    );
+  }
+
   if (cachedAppSecret) return cachedAppSecret;
   const row = await prisma.appSetting.findUnique({ where: { key: "APP_SECRET" } }).catch(() => null);
   if (row?.value) {
