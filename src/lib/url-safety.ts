@@ -72,7 +72,7 @@ function isLoopbackHost(host: string): boolean {
  * http:// is accepted only in local development for loopback hosts, so a
  * local LM Studio / Ollama endpoint still works on a dev machine.
  */
-export function checkUrlShape(raw: string): URL {
+export function checkUrlShape(raw: string, opts: { allowHttp?: boolean } = {}): URL {
   let url: URL;
   try {
     url = new URL(String(raw).trim());
@@ -88,7 +88,9 @@ export function checkUrlShape(raw: string): URL {
   const local = isLoopbackHost(host);
   const dev = process.env.NODE_ENV !== "production";
 
-  if (url.protocol === "http:" && !(dev && local)) {
+  // http:// is accepted for AI base URLs only in local dev (loopback), and for
+  // general link intake (allowHttp) because public sites still serve http.
+  if (url.protocol === "http:" && !(opts.allowHttp || (dev && local))) {
     throw new UnsafeUrlError("Only https:// URLs are allowed (http:// is dev-only for localhost).");
   }
 
@@ -115,8 +117,11 @@ export function checkUrlShape(raw: string): URL {
  * Full check: shape + DNS. Every resolved address must be public — one
  * private record is enough to reject (partial rebinding).
  */
-export async function assertPublicUrl(raw: string): Promise<URL> {
-  const url = checkUrlShape(raw);
+export async function assertPublicUrl(
+  raw: string,
+  opts: { allowHttp?: boolean } = {}
+): Promise<URL> {
+  const url = checkUrlShape(raw, opts);
   const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
 
   if (isIP(host)) return url; // shape check already vetted the literal

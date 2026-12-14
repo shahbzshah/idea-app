@@ -168,7 +168,12 @@ async function loadShare(token: string): Promise<ShareData | null> {
     },
   });
   if (!record || !record.project) return null;
-  if (record.expiresAt && record.expiresAt < new Date()) return null;
+  if (record.expiresAt < new Date()) return null;
+
+  // Audit trail: remember the last time the public link was opened.
+  prisma.shareToken
+    .update({ where: { id: record.id }, data: { lastViewedAt: new Date() } })
+    .catch(() => {});
 
   const idea = record.project.ideas[0] ?? null;
 

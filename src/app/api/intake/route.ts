@@ -11,6 +11,7 @@ import {
   MAX_TOTAL_MEDIA_BYTES,
 } from "@/lib/hunter/intake";
 import { completeAiUsage, estimateTokens, logAiUsage } from "@/lib/usage";
+import { assertPublicUrl } from "@/lib/url-safety";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,13 +52,60 @@ function firstSentence(text: string): string {
   return (m ? m[0] : cleaned).slice(0, 200).trim();
 }
 
-async function fetchText(url: string, timeoutMs: number): Promise<string> {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(timeoutMs),
-    headers: { "User-Agent": "The-Tool intake (link preview)" },
-  });
-  if (!res.ok) throw new Error(`fetch failed: ${res.status}`);
-  return res.text();
+const MAX_FETCH_BYTES = 2 * 1024 * 1024; // 2 MB — enough for any article page
+const MAX_REDIRECTS = 5;
+
+/**
+ * Fetch a user-supplied URL safely (security list A3).
+ *
+ * - Every hop is validated: the hostname is resolved and all addresses must
+ *   be public, so a public host pointing at 127.0.0.1 (DNS rebinding) and a
+ *   redirect to an internal address are both rejected.
+ * - Redirects are followed manually (max 5) instead of blindly.
+ * - The body is read as a stream and truncated at 2 MB, so an endless or
+ *   huge response cannot exhaust memory.
+ */
+async function fetchText(
+  url: string,
+  timeoutMs: number,
+  maxBytes = MAX_FETCH_BYTES
+): Promise<string> {
+  let current = new URL(url);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    await assertPublicUrl(current.href, { allowHttp: true });
+    const res = await fetch(current.href, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { "User-Agent": "The-Tool intake (link preview)" },
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      if (!loc) throw new Error("fetch failed: redirect with no location");
+      current = new URL(loc, current);
+      continue;
+    }
+    if (!res.ok) throw new Error(`fetch failed: ${res.status}`);
+    const reader = res.body?.getReader();
+    if (!reader) return (await res.text()).slice(0, maxBytes);
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      const remaining = maxBytes - total;
+      if (value.byteLength >= remaining) {
+        chunks.push(value.subarray(0, remaining));
+        total = maxBytes;
+        await reader.cancel().catch(() => {});
+        break;
+      }
+      chunks.push(value);
+      total += value.byteLength;
+    }
+    return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8");
+  }
+  throw new Error("Too many redirects.");
 }
 
 function parseHtmlMeta(html: string): { title: string | null; description: string | null } {
@@ -82,26 +130,15 @@ async function buildLinkDraft(
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("Only http(s) links can be imported.");
   }
-  // SSRF protection: reject private/internal hostnames before any fetch.
-  // (Hostname-string based; a DNS-resolved-IP check is still a TODO.)
-  const host = parsed.hostname.toLowerCase();
-  // Reject loopback, private, link-local, CGNAT ranges.
-  const isBadHost = [
-    "127.0.0.1", "::1", "0.0.0.0", "localhost",
-    // RFC 1918 private
-    /^10\./, /^172\.16\.|^172\.17\.|^172\.18\.|^172\.19\.|^172\.20\.|^172\.21\.|^172\.22\.|^172\.23\.|^172\.24\.|^172\.25\.|^172\.26\.|^172\.27\.|^172\.28\.|^172\.29\.|^172\.30\.|^172\.31\./,
-    /^192\.168\./,
-    // Link-local
-    /^169\.254\./,
-    // CGNAT (carrier-grade NAT)
-    /^100\.64\.|^100\.65\.|^100\.66\.|^100\.67\.|^100\.68\.|^100\.69\.|^100\.70\.|^100\.71\./,
-  ].some(p => {
-    if (typeof p === "string") return host === p;
-    return p.test(host);
-  });
-  if (isBadHost) {
-    throw new Error(`Rejecting request to private/internal host: ${host}`);
+  // SSRF protection: shape check plus DNS resolution — private, loopback,
+  // link-local and reserved addresses are rejected, and a public hostname that
+  // resolves to a private address is rejected too.
+  try {
+    await assertPublicUrl(url, { allowHttp: true });
+  } catch (err) {
+    throw new Error(err instanceof Error ? err.message : "That link is not allowed.");
   }
+  const host = parsed.hostname.toLowerCase();
 
   // Play Store: full import — the app's own title, rating, installs and
   // description, straight from Play. No keyword scan happens here; the

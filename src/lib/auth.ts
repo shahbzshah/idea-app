@@ -57,11 +57,23 @@ export async function verifyPassword(
   return bcrypt.compare(password, hash);
 }
 
+/** Session lifetime: admins get 24 h, everyone else 7 days. */
+export function sessionMaxAgeSeconds(isAdmin = false): number {
+  return isAdmin ? 24 * 3600 : 7 * 24 * 3600;
+}
+
 export async function createSessionToken(user: SessionUser): Promise<string> {
-  return new SignJWT({ id: user.id, email: user.email })
+  // `sv` is the user's sessionVersion at issue time. Bumping the column
+  // (password change / reset) invalidates every token issued before it.
+  const row = await prisma.user
+    .findUnique({ where: { id: user.id }, select: { sessionVersion: true, isAdmin: true } })
+    .catch(() => null);
+  const sv = row?.sessionVersion ?? 0;
+  const ttl = row?.isAdmin ? "24h" : "7d";
+  return new SignJWT({ id: user.id, email: user.email, sv })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime(ttl)
     .sign(await getSecret());
 }
 
@@ -78,12 +90,16 @@ export async function getSessionUser(req: Request): Promise<SessionUser | null> 
     if (typeof payload.id !== "string" || typeof payload.email !== "string") {
       return null;
     }
-    // Confirm the user still exists.
+    // Confirm the user still exists and the session has not been revoked
+    // (password change / reset bumps sessionVersion).
     const user = await prisma.user.findUnique({
       where: { id: payload.id },
-      select: { id: true, email: true, name: true },
+      select: { id: true, email: true, name: true, sessionVersion: true },
     });
-    return user;
+    if (!user) return null;
+    const tokenSv = typeof payload.sv === "number" ? payload.sv : 0;
+    if (tokenSv !== user.sessionVersion) return null;
+    return { id: user.id, email: user.email, name: user.name };
   } catch (err) {
     // A misconfigured AUTH_SECRET is a deployment problem, not a bad token:
     // let it surface instead of silently treating everyone as signed out.
@@ -92,10 +108,10 @@ export async function getSessionUser(req: Request): Promise<SessionUser | null> 
   }
 }
 
-export function sessionCookie(token: string): string {
+export function sessionCookie(token: string, maxAgeSeconds = sessionMaxAgeSeconds(false)): string {
   return `${COOKIE_NAME}=${encodeURIComponent(
     token
-  )}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 3600}; Secure`;
+  )}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}; Secure`;
 }
 
 export function clearSessionCookie(): string {

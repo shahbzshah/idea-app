@@ -78,6 +78,22 @@ ok("dev: non-http scheme rejected", !shaped("ftp://example.com/x"));
 ok("dev: dotless host rejected", !shaped("https://intranet/v1"));
 ok("dev: .internal host rejected", !shaped("https://box.internal/v1"));
 
+// Intake fetches public web links, which still commonly serve plain http.
+function shapedIntake(url) {
+  try {
+    checkUrlShape(url, { allowHttp: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+ok("intake: http public allowed", shapedIntake("http://example.com/article"));
+ok("intake: https public allowed", shapedIntake("https://example.com/article"));
+ok("intake: http private still rejected", !shapedIntake("http://192.168.0.5/admin"));
+process.env.NODE_ENV = "production";
+ok("intake: http loopback rejected in prod", !shapedIntake("http://127.0.0.1:3000/api/ideas"));
+process.env.NODE_ENV = "development";
+
 process.env.NODE_ENV = "production";
 ok("prod: https public passes", shaped("https://api.openai.com/v1"));
 ok("prod: localhost rejected", !shaped("https://localhost/v1"));

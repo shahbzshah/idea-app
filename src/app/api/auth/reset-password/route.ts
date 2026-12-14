@@ -44,7 +44,8 @@ export async function POST(req: Request) {
     if (!rt) return;
     await tx.user.update({
       where: { id: rt.userId },
-      data: { passwordHash: newHash },
+      // Bumping sessionVersion logs out every existing session.
+      data: { passwordHash: newHash, sessionVersion: { increment: 1 } },
     });
     claimed = true;
   });

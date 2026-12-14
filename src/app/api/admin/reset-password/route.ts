@@ -38,7 +38,8 @@ export async function POST(req: Request) {
 
   await prisma.user.update({
     where: { id: user.id },
-    data: { passwordHash: await hashPassword(newPassword) },
+    // Bumping sessionVersion logs out every existing session for that user.
+    data: { passwordHash: await hashPassword(newPassword), sessionVersion: { increment: 1 } },
   });
 
   return NextResponse.json({ ok: true, email: user.email });
