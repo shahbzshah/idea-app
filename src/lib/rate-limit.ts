@@ -46,6 +46,7 @@ const AI_RATE_LIMITED = [
   "/api/stitch/import",
   "/api/uploads",
   "/api/design/analyze-coverage",
+  "/api/engine/sync",
 ];
 
 const AUTH_PATHS = [

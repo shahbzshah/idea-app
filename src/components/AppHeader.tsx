@@ -413,6 +413,18 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
               <span className="flex-1 whitespace-nowrap">Dashboard</span>
             </Link>
             <Link
+              href="/engine"
+              aria-current={pathname.startsWith("/engine") ? "page" : undefined}
+              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
+                pathname.startsWith("/engine")
+                  ? "bg-primary font-semibold text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              <span aria-hidden className="material-symbols text-[18px] leading-none">travel_explore</span>
+              <span className="flex-1 whitespace-nowrap">Idea Engine</span>
+            </Link>
+            <Link
               href="/history"
               aria-current={current === 5 ? "page" : undefined}
               className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
@@ -846,6 +858,10 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
               <Link href="/dashboard" onClick={() => setDrawerOpen(false)} className="btn-ghost justify-start">
                 <span aria-hidden className="material-symbols text-[18px] leading-none">dashboard</span>
                 Dashboard
+              </Link>
+              <Link href="/engine" onClick={() => setDrawerOpen(false)} className="btn-ghost justify-start">
+                <span aria-hidden className="material-symbols text-[18px] leading-none">travel_explore</span>
+                Idea Engine
               </Link>
               <Link href="/account" onClick={() => setDrawerOpen(false)} className="btn-ghost justify-start">
                 <span aria-hidden className="material-symbols text-[18px] leading-none">smart_toy</span>

@@ -1,0 +1,539 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { apiFetch, readJson } from "@/lib/api";
+import { usePageTitle } from "@/lib/usePageTitle";
+import { Button, Card, EmptyState, LoadingState, toast } from "@/components/ui";
+import type { EngineAnalysis } from "@/lib/engine/sources";
+
+type SourceRow = {
+  key: string;
+  label: string;
+  kind: "rss" | "api" | "manual";
+  access: string;
+  description: string;
+  homepage: string;
+  needsToken: string | null;
+  tokenLabel: string | null;
+  manualReason: string | null;
+  enabled: boolean;
+  autoAnalyze: boolean;
+  topN: number;
+  hasToken: boolean;
+  lastSyncedAt: string | null;
+};
+
+type ItemRow = {
+  id: string;
+  sourceKey: string;
+  type: string;
+  title: string;
+  url: string;
+  summary: string | null;
+  author: string | null;
+  publishedAt: string | null;
+  fetchedAt: string;
+  tags: string[];
+  metrics: Record<string, unknown>;
+  platformHint: string | null;
+  signalScore: number;
+  status: string;
+  analysis: EngineAnalysis | null;
+  analyzedAt: string | null;
+};
+
+type RunRow = {
+  id: string;
+  sourceKey: string;
+  label: string;
+  status: string;
+  found: number;
+  inserted: number;
+  updated: number;
+  analyzed: number;
+  error: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+};
+
+function ItemCard({
+  item,
+  sourceLabel,
+  busy,
+  onAnalyze,
+  onStatus,
+  onToRefine,
+}: {
+  item: ItemRow;
+  sourceLabel: string;
+  busy: boolean;
+  onAnalyze: (id: string) => void;
+  onStatus: (id: string, status: string) => void;
+  onToRefine: (id: string) => void;
+}) {
+  const metrics = Object.entries(item.metrics ?? {}).filter(([, v]) => typeof v === "number" && v > 0).slice(0, 4);
+  return (
+    <Card className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-primary">
+              {sourceLabel}
+            </span>
+            {item.platformHint && item.platformHint !== "unknown" && (
+              <span className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] uppercase">
+                {item.platformHint}
+              </span>
+            )}
+            <span className="font-mono">{item.publishedAt ? item.publishedAt.slice(0, 10) : item.fetchedAt.slice(0, 10)}</span>
+            <span className="font-mono text-score-high">score {Math.round(item.signalScore)}</span>
+            {item.status !== "new" && <span className="font-mono text-[10px] uppercase">{item.status}</span>}
+          </div>
+          <a
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-serif text-lg font-medium leading-snug text-foreground hover:text-primary"
+          >
+            {item.title}
+          </a>
+          {item.summary && <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{item.summary}</p>}
+        </div>
+      </div>
+
+      {metrics.length > 0 && (
+        <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+          {metrics.map(([k, v]) => (
+            <span key={k} className="rounded border border-border bg-background px-2 py-0.5 font-mono">
+              {k}: {String(v)}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {item.analysis && (
+        <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
+          <p className="font-medium text-foreground">{item.analysis.idea}</p>
+          {item.analysis.problem && <p className="mt-1 text-muted-foreground">Problem: {item.analysis.problem}</p>}
+          {item.analysis.wedge && <p className="mt-1 text-muted-foreground">Wedge: {item.analysis.wedge}</p>}
+          <p className="mt-1 font-mono text-xs text-muted-foreground">
+            {item.analysis.platform} · {item.analysis.category} · confidence {item.analysis.confidence}
+            {item.analysis.targetUser ? ` · ${item.analysis.targetUser}` : ""}
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {!item.analysis && (
+          <button type="button" disabled={busy} onClick={() => onAnalyze(item.id)} className="btn-ghost px-3 py-1.5 text-xs">
+            Analyze with AI
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={() => onStatus(item.id, item.status === "saved" ? "new" : "saved")} className="btn-ghost px-3 py-1.5 text-xs">
+          {item.status === "saved" ? "Unsave" : "Save"}
+        </button>
+        <button type="button" disabled={busy} onClick={() => onStatus(item.id, "dismissed")} className="btn-ghost px-3 py-1.5 text-xs">
+          Dismiss
+        </button>
+        <button type="button" disabled={busy} onClick={() => onToRefine(item.id)} className="btn-primary px-3 py-1.5 text-xs">
+          Send to Refine
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+export default function EnginePage() {
+  usePageTitle("Idea Engine");
+  const router = useRouter();
+  const [sources, setSources] = useState<SourceRow[]>([]);
+  const [items, setItems] = useState<ItemRow[]>([]);
+  const [runs, setRuns] = useState<RunRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [running, setRunning] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [platformFilter, setPlatformFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [runNote, setRunNote] = useState<string | null>(null);
+  const [tokenInputs, setTokenInputs] = useState<Record<string, string>>({});
+
+  const sourceLabel = useCallback(
+    (key: string) => sources.find((s) => s.key === key)?.label ?? key,
+    [sources]
+  );
+
+  const loadItems = useCallback(async () => {
+    const q = new URLSearchParams();
+    if (search.trim()) q.set("q", search.trim());
+    if (sourceFilter) q.set("source", sourceFilter);
+    if (platformFilter) q.set("platform", platformFilter);
+    if (statusFilter) q.set("status", statusFilter);
+    try {
+      const res = await apiFetch(`/api/engine/items?${q.toString()}`);
+      if (res.status === 401) return;
+      const data = (await readJson(res)) as { items?: ItemRow[]; total?: number } | null;
+      if (data) {
+        setItems(data.items ?? []);
+        setTotal(data.total ?? 0);
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setLoading(false);
+    }
+  }, [search, sourceFilter, platformFilter, statusFilter]);
+
+  const loadSources = useCallback(async () => {
+    try {
+      const res = await apiFetch("/api/engine/sources");
+      if (res.status === 401) return;
+      const data = (await readJson(res)) as { sources?: SourceRow[] } | null;
+      if (data?.sources) setSources(data.sources);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const loadRuns = useCallback(async () => {
+    try {
+      const res = await apiFetch("/api/engine/runs");
+      if (res.status === 401) return;
+      const data = (await readJson(res)) as { runs?: RunRow[] } | null;
+      if (data?.runs) setRuns(data.runs);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSources();
+    loadRuns();
+  }, [loadSources, loadRuns]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => void loadItems(), 250);
+    return () => window.clearTimeout(t);
+  }, [loadItems]);
+
+  async function patchSource(key: string, patch: Record<string, unknown>) {
+    try {
+      const res = await apiFetch("/api/engine/sources", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceKey: key, ...patch }),
+      });
+      const data = (await readJson(res)) as { sources?: SourceRow[]; error?: string } | null;
+      if (!res.ok) {
+        toast(data?.error || "Could not update source", "error");
+        return;
+      }
+      if (data?.sources) setSources(data.sources);
+    } catch {
+      toast("Could not update source", "error");
+    }
+  }
+
+  async function runNow() {
+    setRunning(true);
+    setRunNote(null);
+    try {
+      const res = await apiFetch("/api/engine/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = (await readJson(res)) as {
+        ok?: boolean;
+        analyzed?: number;
+        sources?: Array<{ label?: string; sourceKey?: string; status?: string; inserted?: number; analyzed?: number; error?: string | null }>;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setRunNote(data?.error || "Engine sync failed.");
+      } else {
+        const parts = (data?.sources ?? []).map((s) =>
+          `${s.label || s.sourceKey}: ${s.status}` +
+          (s.status === "ok" ? ` (+${s.inserted ?? 0} new, ${s.analyzed ?? 0} analyzed)` : "") +
+          (s.error ? ` — ${s.error}` : "")
+        );
+        setRunNote(`Run complete. ${data?.analyzed ?? 0} item(s) auto-analyzed. ${parts.join(" · ")}`);
+        toast("Engine run complete", "success");
+      }
+      await Promise.all([loadItems(), loadSources(), loadRuns()]);
+    } catch {
+      setRunNote("Engine sync failed — try again.");
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function analyzeItem(id: string) {
+    setBusyId(id);
+    try {
+      const res = await apiFetch(`/api/engine/items/${id}/analyze`, { method: "POST" });
+      const data = (await readJson(res)) as { analysis?: EngineAnalysis; error?: string } | null;
+      if (!res.ok || !data?.analysis) {
+        toast(data?.error || "Analysis failed", "error");
+        return;
+      }
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === id
+            ? { ...it, analysis: data.analysis!, analyzedAt: new Date().toISOString(), status: "analyzed" }
+            : it
+        )
+      );
+    } catch {
+      toast("Analysis failed", "error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function setItemStatus(id: string, status: string) {
+    setBusyId(id);
+    try {
+      const res = await apiFetch(`/api/engine/items/${id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) {
+        toast("Could not update item", "error");
+        return;
+      }
+      if (status === "dismissed") {
+        setItems((prev) => prev.filter((it) => it.id !== id));
+      } else {
+        setItems((prev) => prev.map((it) => (it.id === id ? { ...it, status } : it)));
+      }
+    } catch {
+      toast("Could not update item", "error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function toRefine(id: string) {
+    setBusyId(id);
+    try {
+      const res = await apiFetch(`/api/engine/items/${id}/to-refine`, { method: "POST" });
+      const data = (await readJson(res)) as { refineUrl?: string; error?: string } | null;
+      if (!res.ok || !data?.refineUrl) {
+        toast(data?.error || "Could not create project", "error");
+        return;
+      }
+      router.push(data.refineUrl);
+    } catch {
+      toast("Could not create project", "error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-6 md:py-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="label-caps text-primary">Idea sourcing</p>
+          <h1 className="mt-1 font-serif text-3xl font-medium tracking-tight text-foreground md:text-4xl">
+            Idea Engine
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            Pulls public API/RSS signals from tech news, communities, GitHub, app stores and reports,
+            ranks them, and auto-analyzes your top picks each run. No HTML scraping — manual sources use link intake.
+          </p>
+        </div>
+        <Button onClick={() => void runNow()} loading={running} className="min-h-[44px]">
+          Run engine now
+        </Button>
+      </div>
+
+      {runNote && (
+        <p role="status" className="mt-4 rounded-md border border-border bg-card px-4 py-3 text-sm text-foreground">
+          {runNote}
+        </p>
+      )}
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <aside className="xl:col-span-4">
+          <Card className="flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="font-serif text-xl font-medium">Sources</h2>
+              <span className="font-mono text-xs text-muted-foreground">{sources.length} registered</span>
+            </div>
+            {sources.map((s) => (
+              <div key={s.key} className="rounded-md border border-border bg-background p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground">{s.label}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{s.access}</p>
+                  </div>
+                  <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={s.enabled}
+                      disabled={s.kind === "manual"}
+                      onChange={(e) => void patchSource(s.key, { enabled: e.target.checked })}
+                      aria-label={`Enable ${s.label}`}
+                    />
+                    on
+                  </label>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{s.description}</p>
+                {s.kind === "manual" ? (
+                  <p className="mt-2 rounded border border-score-medium/30 bg-score-medium/10 px-2 py-1 text-xs text-score-medium">
+                    {s.manualReason} Use Hunter intake to paste a link.
+                  </p>
+                ) : (
+                  <>
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                      <label className="flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={s.autoAnalyze}
+                          onChange={(e) => void patchSource(s.key, { autoAnalyze: e.target.checked })}
+                        />
+                        auto-analyze top
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        value={s.topN}
+                        onChange={(e) => void patchSource(s.key, { topN: Number(e.target.value) })}
+                        className="w-16 rounded border border-border bg-background px-2 py-1 font-mono text-xs"
+                        aria-label={`Auto-analyze top N for ${s.label}`}
+                      />
+                      {s.lastSyncedAt && <span>synced {s.lastSyncedAt.slice(0, 10)}</span>}
+                    </div>
+                    {s.needsToken && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <input
+                          type="password"
+                          value={tokenInputs[s.key] ?? ""}
+                          onChange={(e) => setTokenInputs((v) => ({ ...v, [s.key]: e.target.value }))}
+                          placeholder={s.hasToken ? "Token saved — enter new to replace" : s.tokenLabel || "API token"}
+                          className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1 text-xs"
+                        />
+                        <button
+                          type="button"
+                          className="btn-ghost px-2 py-1 text-xs"
+                          onClick={() => {
+                            const token = (tokenInputs[s.key] ?? "").trim();
+                            if (!token) return;
+                            void patchSource(s.key, { token });
+                            setTokenInputs((v) => ({ ...v, [s.key]: "" }));
+                          }}
+                        >
+                          Save token
+                        </button>
+                        {s.hasToken && (
+                          <button
+                            type="button"
+                            className="btn-ghost px-2 py-1 text-xs"
+                            onClick={() => void patchSource(s.key, { clearToken: true })}
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            ))}
+          </Card>
+
+          {runs.length > 0 && (
+            <Card className="mt-4 flex flex-col gap-2">
+              <h2 className="font-serif text-xl font-medium">Recent runs</h2>
+              {runs.slice(0, 6).map((r) => (
+                <div key={r.id} className="rounded border border-border bg-background px-3 py-2 text-xs">
+                  <span className="font-medium text-foreground">{r.label}</span>{" "}
+                  <span className="text-muted-foreground">
+                    {r.status} · +{r.inserted} new · {r.analyzed} analyzed
+                  </span>
+                  {r.error && <p className="mt-1 text-score-low">{r.error}</p>}
+                </div>
+              ))}
+            </Card>
+          )}
+        </aside>
+
+        <section className="flex min-w-0 flex-col gap-4 xl:col-span-8">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search titles/summaries…"
+              className="input-paper min-h-[40px] min-w-[180px] flex-1"
+            />
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              className="input-paper min-h-[40px]"
+              aria-label="Filter by source"
+            >
+              <option value="">All sources</option>
+              {sources.map((s) => (
+                <option key={s.key} value={s.key}>{s.label}</option>
+              ))}
+            </select>
+            <select
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value)}
+              className="input-paper min-h-[40px]"
+              aria-label="Filter by platform"
+            >
+              <option value="">Any platform</option>
+              <option value="mobile">Mobile</option>
+              <option value="web">Web</option>
+              <option value="unknown">Unknown</option>
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="input-paper min-h-[40px]"
+              aria-label="Filter by status"
+            >
+              <option value="">Active (not dismissed)</option>
+              <option value="new">New</option>
+              <option value="saved">Saved</option>
+              <option value="analyzed">Analyzed</option>
+              <option value="dismissed">Dismissed</option>
+            </select>
+          </div>
+
+          <p className="font-mono text-xs text-muted-foreground">{total} item(s)</p>
+
+          {loading ? (
+            <LoadingState label="Loading engine feed…" />
+          ) : items.length === 0 ? (
+            <EmptyState
+              icon="travel_explore"
+              title="No engine items yet"
+              description="Hit “Run engine now” to pull public signals from your enabled sources."
+            />
+          ) : (
+            items.map((item) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                sourceLabel={sourceLabel(item.sourceKey)}
+                busy={busyId === item.id}
+                onAnalyze={analyzeItem}
+                onStatus={setItemStatus}
+                onToRefine={toRefine}
+              />
+            ))
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -28,6 +28,77 @@ model User {
   aiConfig     UserAiConfig?
   githubConnection GitHubConnection?
   resetTokens  PasswordResetToken[]
+  engineSources EngineSourceConfig[]
+  engineItems  EngineItem[]
+  engineRuns   EngineSourceRun[]
+}
+
+/// Per-user Idea Engine source configuration (keyed by sourceKey).
+model EngineSourceConfig {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceKey   String
+  enabled     Boolean   @default(true)
+  autoAnalyze Boolean   @default(true)
+  topN        Int       @default(3)
+  configEnc   String?
+  lastSyncedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([userId, sourceKey])
+  @@index([userId])
+}
+
+/// Per-user ingested engine item (RSS/API metadata + optional AI analysis).
+model EngineItem {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceKey     String
+  externalId    String?
+  type          String    @default("signal")
+  title         String
+  url           String
+  canonicalHash String
+  summary       String?
+  author        String?
+  publishedAt   DateTime?
+  fetchedAt     DateTime  @default(now())
+  tags          String?
+  metrics       String?
+  platformHint  String?
+  signalScore   Float     @default(0)
+  status        String    @default("new")
+  analysis      String?
+  analyzedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userId, canonicalHash])
+  @@index([userId, publishedAt])
+  @@index([userId, signalScore])
+  @@index([userId, sourceKey, status])
+}
+
+/// One sync attempt for a user's source.
+model EngineSourceRun {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceKey  String
+  status     String    @default("running")
+  found      Int       @default(0)
+  inserted   Int       @default(0)
+  updated    Int       @default(0)
+  analyzed   Int       @default(0)
+  error      String?
+  cursor     String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([userId, startedAt])
 }
 
 /// Per-user GitHub OAuth connection. The token is encrypted with the app

@@ -50,6 +50,9 @@ jobs:
       - name: Password policy tests
         run: npm run test:password
 
+      - name: Idea Engine tests
+        run: npm run test:engine
+
       - name: Palette engine tests
         run: npm run test:color
 

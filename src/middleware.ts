@@ -35,6 +35,7 @@ const PROTECTED_PAGE_PREFIXES = [
   "/dashboard",
   "/account",
   "/admin",
+  "/engine",
 ];
 
 function isProtectedPage(pathname: string): boolean {

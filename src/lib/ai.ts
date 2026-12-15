@@ -257,7 +257,13 @@ export async function* chatStream(
  */
 export async function chatJson<T>(
   messages: ChatMessage[],
-  opts: { temperature?: number; maxTokens?: number; userId?: string | null } = {}
+  opts: {
+    temperature?: number;
+    maxTokens?: number;
+    userId?: string | null;
+    timeoutMs?: number;
+    model?: string;
+  } = {}
 ): Promise<T> {
   const raw = await chat(messages, opts);
   return parseJsonLoose<T>(raw);
