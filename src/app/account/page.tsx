@@ -41,6 +41,7 @@ export default function AccountPage() {
   } | null>(null);
   const [verifySending, setVerifySending] = useState(false);
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
+  const [verifyLink, setVerifyLink] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -75,10 +76,33 @@ export default function AccountPage() {
   async function resendVerification() {
     setVerifySending(true);
     setVerifyNotice(null);
+    setVerifyLink(null);
     try {
       const res = await apiFetch("/api/auth/verify-email/send", { method: "POST" });
-      const json = (await res.json().catch(() => ({}))) as { error?: string; sent?: boolean };
-      if (!res.ok) throw new Error(json.error || "Could not send the verification email.");
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        sent?: boolean;
+        alreadyVerified?: boolean;
+        devVerifyUrl?: string;
+      };
+      if (json.alreadyVerified) {
+        setEmailVerified(true);
+        setVerifyNotice("Your email is already verified.");
+        return;
+      }
+      if (json.devVerifyUrl) {
+        setVerifyLink(json.devVerifyUrl);
+        setVerifyNotice(
+          json.sent
+            ? "Verification email sent — check your inbox."
+            : (json.error || "Email could not be sent.") +
+                " Local fallback: use the verification link below."
+        );
+        return;
+      }
+      if (!res.ok || !json.sent) {
+        throw new Error(json.error || "Could not send the verification email.");
+      }
       setVerifyNotice("Verification email sent — check your inbox.");
     } catch (err) {
       setVerifyNotice(err instanceof Error ? err.message : "Could not send the verification email.");
@@ -280,7 +304,22 @@ export default function AccountPage() {
             >
               {verifySending ? "Sending…" : "Resend verification email"}
             </button>
-            {verifyNotice && <span className="text-muted-foreground">{verifyNotice}</span>}
+            {verifyNotice && (
+              <span className="text-muted-foreground">
+                {verifyNotice}
+                {verifyLink && (
+                  <>
+                    {" "}
+                    <a
+                      href={verifyLink}
+                      className="font-medium text-primary underline hover:text-primary-hover"
+                    >
+                      Open verification link
+                    </a>
+                  </>
+                )}
+              </span>
+            )}
           </div>
         </div>
       )}

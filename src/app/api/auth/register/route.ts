@@ -55,10 +55,17 @@ export async function POST(req: Request) {
 
   // New accounts are unverified until they click the emailed link; AI routes
   // return 403 in the meantime. A failed send never fails registration.
-  const verificationSent = await sendVerificationEmail(user);
+  const verification = await sendVerificationEmail(user);
 
   const token = await createSessionToken(user);
-  const res = NextResponse.json({ user, verificationSent });
+  const res = NextResponse.json({
+    user,
+    verificationSent: verification.sent,
+    ...(verification.devVerifyUrl
+      ? { devVerifyUrl: verification.devVerifyUrl }
+      : {}),
+    ...(verification.error ? { verificationError: verification.error } : {}),
+  });
   res.headers.set("Set-Cookie", sessionCookie(token));
   return res;
 }

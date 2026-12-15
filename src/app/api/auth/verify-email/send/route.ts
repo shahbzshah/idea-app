@@ -24,11 +24,17 @@ export async function POST(req: Request) {
   if (user.emailVerifiedAt) {
     return NextResponse.json({ ok: true, alreadyVerified: true });
   }
-  const sent = await sendVerificationEmail(user);
+  const result = await sendVerificationEmail(user);
+  if (result.sent) {
+    return NextResponse.json({ ok: true, sent: true });
+  }
   return NextResponse.json(
-    sent
-      ? { ok: true, sent: true }
-      : { ok: false, sent: false, error: "The verification email could not be sent right now." },
-    { status: sent ? 200 : 502 }
+    {
+      ok: false,
+      sent: false,
+      error: result.error || "The verification email could not be sent right now.",
+      ...(result.devVerifyUrl ? { devVerifyUrl: result.devVerifyUrl } : {}),
+    },
+    { status: 502 }
   );
 }
