@@ -68,7 +68,7 @@ export async function POST(
   // Y, and Z") over keyword tags, which read poorly as MVP features.
   const ideaText = typeof source.idea === "string" ? source.idea : "";
   const capabilityMatch = ideaText.match(
-    /\b(?:by\s+)?(?:adding|adds|including|includes)\s+([^.;]+)/i
+    /\b(?:by\s+)?(?:adding|adds|including|includes|providing|provides|offering|offers)\s+([^.;]+)/i
   );
   const capabilityParts = capabilityMatch
     ? capabilityMatch[1]
