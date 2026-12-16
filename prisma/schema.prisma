@@ -71,6 +71,8 @@ model EngineItem {
   platformHint  String?
   signalScore   Float     @default(0)
   status        String    @default("new")
+  /// Deterministic app/web-app idea brief generated at ingest (no AI needed).
+  ideaBrief     String?
   analysis      String?
   analyzedAt    DateTime?
   createdAt     DateTime  @default(now())

@@ -124,6 +124,52 @@ function parseDate(raw: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+export type ScrapedLink = { title: string; url: string };
+
+/**
+ * Minimal public-page anchor extractor for best-effort scrapers (Google Play
+ * uses its own package; Indie Hackers / AngelList use this). Only links whose
+ * path matches `includePath` are kept; HTML is never rendered/executed.
+ */
+export function parseScrapeLinks(
+  html: string,
+  baseUrl: string,
+  includePath: RegExp,
+  limit = 20
+): ScrapedLink[] {
+  const out: ScrapedLink[] = [];
+  const seen = new Set<string>();
+  let baseHost = "";
+  try {
+    baseHost = new URL(baseUrl).hostname.toLowerCase();
+  } catch {
+    return [];
+  }
+  const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) {
+    const href = decodeEntities(m[1]).trim();
+    const title = stripHtml(m[2]);
+    if (!href || title.length < 8) continue;
+    let url: URL;
+    try {
+      url = new URL(href, baseUrl);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== "https:") continue;
+    if (url.hostname.toLowerCase() !== baseHost) continue;
+    if (!includePath.test(url.pathname)) continue;
+    url.hash = "";
+    const key = url.toString();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ title: title.slice(0, 240), url: key });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 /** Minimal RSS 2.0 / Atom parser (no HTML article fetching). */
 export function parseFeed(xml: string): ParsedFeedItem[] {
   const blocks: string[] = [];

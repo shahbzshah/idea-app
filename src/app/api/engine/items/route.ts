@@ -34,14 +34,20 @@ export async function GET(req: Request) {
   const where: {
     userId: string;
     sourceKey?: string;
-    platformHint?: string;
+    platformHint?: string | { in: string[] };
+    ideaBrief?: { not: null };
     status?: string | { not: string };
     signalScore?: { gte: number };
     OR?: Array<{ title?: { contains: string; mode: "insensitive" }; summary?: { contains: string; mode: "insensitive" } }>;
-  } = { userId: auth.user.id };
+  } = {
+    userId: auth.user.id,
+    // App/web-app ideas only: filtered items always have a platform + brief.
+    platformHint: { in: ["mobile", "web", "both"] },
+    ideaBrief: { not: null },
+  };
 
   if (source && isEngineSourceKey(source)) where.sourceKey = source;
-  if (["mobile", "web", "unknown"].includes(platform)) where.platformHint = platform;
+  if (["mobile", "web", "both"].includes(platform)) where.platformHint = platform;
   if (["new", "saved", "analyzed", "dismissed"].includes(status)) where.status = status;
   else where.status = { not: "dismissed" };
   if (Number.isFinite(minScore) && minScore > 0) where.signalScore = { gte: minScore };
@@ -75,6 +81,7 @@ export async function GET(req: Request) {
         platformHint: true,
         signalScore: true,
         status: true,
+        ideaBrief: true,
         analysis: true,
         analyzedAt: true,
       },
@@ -86,6 +93,7 @@ export async function GET(req: Request) {
       ...r,
       tags: parseJson<string[]>(r.tags, []),
       metrics: parseJson<Record<string, unknown>>(r.metrics, {}),
+      ideaBrief: parseJson<unknown>(r.ideaBrief, null),
       analysis: parseJson<unknown>(r.analysis, null),
     })),
     total,

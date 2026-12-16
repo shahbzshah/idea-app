@@ -9,6 +9,7 @@ process.removeAllListeners("warning");
 const { ENGINE_SOURCES, isEngineSourceKey } = await import("../src/lib/engine/sources.ts");
 const {
   parseFeed,
+  parseScrapeLinks,
   safeFetchText,
 } = await import("../src/lib/engine/fetch.ts");
 const {
@@ -21,6 +22,11 @@ const {
 } = await import("../src/lib/engine/normalize.ts");
 const { computeSignalScore } = await import("../src/lib/engine/score.ts");
 const { fetchSourceItems } = await import("../src/lib/engine/adapters.ts");
+const {
+  isAppWebIdeaSignal,
+  buildIdeaBrief,
+  inferAppWebPlatform,
+} = await import("../src/lib/engine/idea.ts");
 
 let passed = 0;
 let failed = 0;
@@ -42,8 +48,8 @@ const expectedKeys = [
   "gartner", "forrester",
 ];
 ok("registry has all 12 requested sources", ENGINE_SOURCES.length === expectedKeys.length && expectedKeys.every((k) => ENGINE_SOURCES.some((s) => s.key === k)));
-ok("manual-only sources are marked manual (no scraping)", ["googleplay", "angellist", "indiehackers"].every((k) => ENGINE_SOURCES.find((s) => s.key === k)?.kind === "manual"));
-ok("no source kind is html-scrape", ENGINE_SOURCES.every((s) => ["rss", "api", "manual"].includes(s.kind)));
+ok("Google Play / AngelList / Indie Hackers are scrapers", ["googleplay", "angellist", "indiehackers"].every((k) => ENGINE_SOURCES.find((s) => s.key === k)?.kind === "scrape"));
+ok("all source kinds are rss/api/scrape", ENGINE_SOURCES.every((s) => ["rss", "api", "scrape"].includes(s.kind)));
 ok("isEngineSourceKey validates", isEngineSourceKey("github") && !isEngineSourceKey("myspace"));
 
 /* -------------------------------------------------------------- parsing -- */
@@ -133,15 +139,57 @@ global.fetch = async () => new Response("x".repeat(5000), { status: 200, headers
 const cap = await safeFetchText("https://techcrunch.com/feed/", { allowedHosts: ["techcrunch.com"], maxBytes: 100 });
 ok("safeFetch enforces byte cap", cap.text.length === 100);
 
+/* ------------------------------------------------------ scrape parser -- */
+
+const scraped = parseScrapeLinks(
+  `<html><body>
+    <a href="/post/how-i-grew-my-saas-to-1000-users">How I grew my SaaS to 1000 users</a>
+    <a href="/post/another-founder-story">Another founder story here</a>
+    <a href="/about">About this site</a>
+    <a href="https://evil.example/post/x">External post link here</a>
+  </body></html>`,
+  "https://www.indiehackers.com/",
+  /\/(post|posts|group)\//i,
+  10
+);
+ok("scrape link parser keeps matching post links", scraped.length === 2 && scraped.every((s) => s.url.startsWith("https://www.indiehackers.com/post/")), `count=${scraped.length}`);
+ok("scrape link parser skips unrelated paths", scraped.every((s) => !s.url.endsWith("/about")));
+
+/* ------------------------------------------------------ app/web filter -- */
+
+const politics = {
+  sourceKey: "wired", type: "news",
+  title: "Kash Patel Can Thank Democrats If Congress Renews the FBI’s Powers",
+  summary: "A story about an election and a court fight in Washington.",
+  tags: ["news"],
+};
+ok("generic news/politics rejected", !isAppWebIdeaSignal(politics));
+const newsApp = {
+  sourceKey: "theverge", type: "news",
+  title: "Muse AI now has a Windows app",
+  summary: "The company released a new desktop app for its productivity assistant.",
+  tags: ["news"],
+};
+ok("app/product news accepted", isAppWebIdeaSignal(newsApp));
+const storeApp = {
+  sourceKey: "googleplay", type: "store",
+  title: "Focus Planner — Daily tasks",
+  summary: "Plan your day and build habits.",
+  tags: ["google play"],
+};
+ok("store app always accepted as mobile", isAppWebIdeaSignal(storeApp) && inferAppWebPlatform(storeApp) === "mobile");
+const brief = buildIdeaBrief(storeApp);
+ok("deterministic idea brief built at ingest", brief.platform === "mobile" && brief.idea.startsWith("Mobile app") && brief.problem.includes("Plan your day") && brief.category.length > 0, brief.idea);
+const webProduct = {
+  sourceKey: "producthunt", type: "product",
+  title: "InvoiceFlow",
+  summary: "A web app and SaaS for freelancers to automate invoices.",
+  tags: ["fintech"],
+};
+ok("web app product classified web/both", inferAppWebPlatform(webProduct) === "web" || inferAppWebPlatform(webProduct) === "both");
+
 /* ------------------------------------------------------ adapter guards -- */
 
-let manualRejected = false;
-try {
-  await fetchSourceItems("googleplay", { userId: "test" });
-} catch (err) {
-  manualRejected = /Manual-only/i.test(err instanceof Error ? err.message : "");
-}
-ok("manual-only source refuses to fetch HTML", manualRejected);
 let phNeedsToken = false;
 try {
   await fetchSourceItems("producthunt", { userId: "test" });

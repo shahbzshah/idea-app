@@ -51,7 +51,7 @@ export async function ensureEngineConfigs(userId: string): Promise<EngineConfigR
     data: ENGINE_SOURCES.map((s) => ({
       userId,
       sourceKey: s.key,
-      enabled: s.defaultEnabled && s.kind !== "manual",
+      enabled: s.defaultEnabled,
       autoAnalyze: true,
       topN: ENGINE_DEFAULT_TOP_N,
     })),
@@ -88,7 +88,6 @@ export async function updateEngineConfig(
     where: { userId_sourceKey: { userId, sourceKey } },
   });
   if (!existing) return null;
-  const meta = ENGINE_SOURCE_MAP[sourceKey];
   const data: {
     enabled?: boolean;
     autoAnalyze?: boolean;
@@ -96,7 +95,7 @@ export async function updateEngineConfig(
     configEnc?: string | null;
   } = {};
   if (typeof patch.enabled === "boolean") {
-    data.enabled = meta.kind === "manual" ? false : patch.enabled;
+    data.enabled = patch.enabled;
   }
   if (typeof patch.autoAnalyze === "boolean") data.autoAnalyze = patch.autoAnalyze;
   if (typeof patch.topN === "number" && Number.isFinite(patch.topN)) {
@@ -140,7 +139,6 @@ export async function engineSourcesPayload(userId: string) {
         homepage: meta.homepage,
         needsToken: meta.needsToken,
         tokenLabel: meta.tokenLabel ?? null,
-        manualReason: meta.manualReason ?? null,
         enabled: cfg?.enabled ?? false,
         autoAnalyze: cfg?.autoAnalyze ?? true,
         topN: cfg?.topN ?? ENGINE_DEFAULT_TOP_N,

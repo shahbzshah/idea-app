@@ -20,7 +20,7 @@ export type EngineSourceKey =
   | "gartner"
   | "forrester";
 
-export type EngineSourceKind = "rss" | "api" | "manual";
+export type EngineSourceKind = "rss" | "api" | "scrape";
 export type EngineTokenKind = "producthunt" | "github" | null;
 
 export type EngineSourceMeta = {
@@ -32,7 +32,6 @@ export type EngineSourceMeta = {
   defaultEnabled: boolean;
   needsToken: EngineTokenKind;
   tokenLabel?: string;
-  manualReason?: string;
   homepage: string;
 };
 
@@ -132,34 +131,31 @@ export const ENGINE_SOURCES: EngineSourceMeta[] = [
   {
     key: "googleplay",
     label: "Google Play Store",
-    kind: "manual",
-    access: "Manual link intake",
-    description: "No public search/chart API; paste an app link through Intake instead of scraping.",
-    defaultEnabled: false,
+    kind: "scrape",
+    access: "Public Play Store scrape",
+    description: "New and trending apps scraped from Google Play search (best effort).",
+    defaultEnabled: true,
     needsToken: null,
-    manualReason: "No public Google Play search API — use manual link intake (no scraping).",
     homepage: "https://play.google.com/store",
   },
   {
     key: "angellist",
     label: "AngelList / Wellfound",
-    kind: "manual",
-    access: "Manual link intake",
-    description: "No public read API; paste startup links through Intake instead of scraping.",
-    defaultEnabled: false,
+    kind: "scrape",
+    access: "Public page scrape (best effort)",
+    description: "Startup listings scraped from AngelList/Wellfound public pages; may be blocked by Cloudflare.",
+    defaultEnabled: true,
     needsToken: null,
-    manualReason: "No public AngelList API — use manual link intake (no scraping).",
     homepage: "https://angel.co",
   },
   {
     key: "indiehackers",
     label: "Indie Hackers",
-    kind: "manual",
-    access: "Manual link intake",
-    description: "No public API or verified official feed; paste links through Intake instead.",
-    defaultEnabled: false,
+    kind: "scrape",
+    access: "Public page scrape (best effort)",
+    description: "Founder posts scraped from Indie Hackers public pages; may be blocked by Cloudflare.",
+    defaultEnabled: true,
     needsToken: null,
-    manualReason: "No public Indie Hackers API — use manual link intake (no scraping).",
     homepage: "https://www.indiehackers.com",
   },
 ];
@@ -177,7 +173,7 @@ export function isEngineSourceKey(value: unknown): value is EngineSourceKey {
   );
 }
 
-export type EnginePlatform = "mobile" | "web" | "unknown";
+export type EnginePlatform = "mobile" | "web" | "both" | "unknown";
 
 export type EngineItemInput = {
   sourceKey: EngineSourceKey;

@@ -1,4 +1,4 @@
-import { parseFeed, safeFetchText } from "./fetch.ts";
+import { parseFeed, parseScrapeLinks, safeFetchText } from "./fetch.ts";
 import { inferPlatform, normalizeEngineItem, stripHtml, truncateText } from "./normalize.ts";
 import type { EngineItemInput, EngineSourceKey } from "./sources.ts";
 
@@ -261,7 +261,109 @@ async function productHunt(ctx: AdapterContext): Promise<EngineItemInput[]> {
     });
 }
 
-/** Fetch normalized items for one source. Manual sources never fetch HTML. */
+const BROWSER_HEADERS = {
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "en-US,en;q=0.9",
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+};
+
+async function scrapeLinkPages(
+  sourceKey: EngineSourceKey,
+  pageUrls: string[],
+  allowedHosts: string[],
+  includePath: RegExp,
+  tags: string[],
+  type: string
+): Promise<EngineItemInput[]> {
+  let lastError: unknown = null;
+  for (const pageUrl of pageUrls) {
+    try {
+      const { text, finalUrl } = await safeFetchText(pageUrl, {
+        allowedHosts,
+        timeoutMs: 12_000,
+        maxBytes: 800_000,
+        headers: BROWSER_HEADERS,
+      });
+      const links = parseScrapeLinks(text, finalUrl, includePath, 20);
+      if (links.length > 0) {
+        return links.map((link) =>
+          normalizeEngineItem({
+            sourceKey,
+            type,
+            title: link.title,
+            url: link.url,
+            tags,
+          })
+        );
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  if (lastError instanceof Error) throw lastError;
+  throw new Error("No public items found on the page (layout changed or blocked).");
+}
+
+async function googlePlay(): Promise<EngineItemInput[]> {
+  const { searchApps } = await import("@/lib/hunter/scraper");
+  const queries = ["new app", "ai app", "productivity app"];
+  const seen = new Set<string>();
+  const out: EngineItemInput[] = [];
+  for (const query of queries) {
+    const apps = await searchApps(query, 10);
+    for (const app of apps) {
+      const appId = String(app?.appId ?? "").trim();
+      if (!appId || seen.has(appId)) continue;
+      seen.add(appId);
+      out.push(
+        normalizeEngineItem({
+          sourceKey: "googleplay",
+          externalId: appId,
+          type: "store",
+          title: String(app?.title ?? appId),
+          url: String(app?.url || `https://play.google.com/store/apps/details?id=${appId}`),
+          summary: app?.summary || app?.description || null,
+          author: app?.developer ?? null,
+          tags: ["google play", query],
+          metrics: {
+            rating: typeof app?.score === "number" ? app.score : null,
+            reviews: typeof app?.reviews === "number" ? app.reviews : null,
+          },
+          platformHint: "mobile",
+        })
+      );
+    }
+  }
+  if (out.length === 0) {
+    throw new Error("Google Play search returned no apps.");
+  }
+  return out.slice(0, 25);
+}
+
+async function indieHackers(): Promise<EngineItemInput[]> {
+  return scrapeLinkPages(
+    "indiehackers",
+    ["https://www.indiehackers.com/", "https://www.indiehackers.com/latest"],
+    ["indiehackers.com"],
+    /\/(post|posts|group)\//i,
+    ["indie hackers", "startup"],
+    "community"
+  );
+}
+
+async function angelList(): Promise<EngineItemInput[]> {
+  return scrapeLinkPages(
+    "angellist",
+    ["https://angel.co/", "https://wellfound.com/"],
+    ["angel.co", "wellfound.com"],
+    /\/(company|companies|jobs?|startups?)\//i,
+    ["angellist", "startup"],
+    "startup"
+  );
+}
+
+/** Fetch normalized items for one source. */
 export async function fetchSourceItems(
   sourceKey: EngineSourceKey,
   ctx: AdapterContext
@@ -286,11 +388,11 @@ export async function fetchSourceItems(
     case "producthunt":
       return productHunt(ctx);
     case "googleplay":
+      return googlePlay();
     case "angellist":
+      return angelList();
     case "indiehackers":
-      throw new Error(
-        "Manual-only source: no public API/RSS; use manual link intake instead of scraping."
-      );
+      return indieHackers();
     default:
       return [];
   }

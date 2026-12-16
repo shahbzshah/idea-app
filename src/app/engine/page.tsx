@@ -7,16 +7,25 @@ import { usePageTitle } from "@/lib/usePageTitle";
 import { Button, Card, EmptyState, LoadingState, toast } from "@/components/ui";
 import type { EngineAnalysis } from "@/lib/engine/sources";
 
+type IdeaBrief = {
+  idea: string;
+  platform: "mobile" | "web" | "both";
+  category: string;
+  problem: string;
+  targetUser: string;
+  wedge: string;
+  tags?: string[];
+};
+
 type SourceRow = {
   key: string;
   label: string;
-  kind: "rss" | "api" | "manual";
+  kind: "rss" | "api" | "scrape";
   access: string;
   description: string;
   homepage: string;
   needsToken: string | null;
   tokenLabel: string | null;
-  manualReason: string | null;
   enabled: boolean;
   autoAnalyze: boolean;
   topN: number;
@@ -39,9 +48,17 @@ type ItemRow = {
   platformHint: string | null;
   signalScore: number;
   status: string;
+  ideaBrief: IdeaBrief | null;
   analysis: EngineAnalysis | null;
   analyzedAt: string | null;
 };
+
+function platformLabel(platform: string | null | undefined): string {
+  if (platform === "mobile") return "Mobile app";
+  if (platform === "both") return "Mobile + Web";
+  if (platform === "web") return "Web app";
+  return "App idea";
+}
 
 type RunRow = {
   id: string;
@@ -73,17 +90,26 @@ function ItemCard({
   onToRefine: (id: string) => void;
 }) {
   const metrics = Object.entries(item.metrics ?? {}).filter(([, v]) => typeof v === "number" && v > 0).slice(0, 4);
+  const idea = item.analysis?.idea || item.ideaBrief?.idea || item.title;
+  const platform = item.analysis?.platform || item.ideaBrief?.platform || item.platformHint;
+  const category = item.analysis?.category || item.ideaBrief?.category || "";
+  const problem = item.analysis?.problem || item.ideaBrief?.problem || "";
+  const wedge = item.analysis?.wedge || item.ideaBrief?.wedge || "";
+  const targetUser = item.analysis?.targetUser || item.ideaBrief?.targetUser || "";
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-primary">
+            <span className="rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary">
+              {platformLabel(platform)}
+            </span>
+            <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase">
               {sourceLabel}
             </span>
-            {item.platformHint && item.platformHint !== "unknown" && (
+            {category && (
               <span className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] uppercase">
-                {item.platformHint}
+                {category}
               </span>
             )}
             <span className="font-mono">{item.publishedAt ? item.publishedAt.slice(0, 10) : item.fetchedAt.slice(0, 10)}</span>
@@ -96,9 +122,14 @@ function ItemCard({
             rel="noopener noreferrer"
             className="font-serif text-lg font-medium leading-snug text-foreground hover:text-primary"
           >
-            {item.title}
+            {idea}
           </a>
-          {item.summary && <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{item.summary}</p>}
+          <p className="mt-1 text-xs text-muted-foreground">
+            Source:{" "}
+            <a href={item.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+              {item.title}
+            </a>
+          </p>
         </div>
       </div>
 
@@ -112,22 +143,26 @@ function ItemCard({
         </div>
       )}
 
-      {item.analysis && (
+      {(item.analysis || item.ideaBrief) && (
         <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
-          <p className="font-medium text-foreground">{item.analysis.idea}</p>
-          {item.analysis.problem && <p className="mt-1 text-muted-foreground">Problem: {item.analysis.problem}</p>}
-          {item.analysis.wedge && <p className="mt-1 text-muted-foreground">Wedge: {item.analysis.wedge}</p>}
-          <p className="mt-1 font-mono text-xs text-muted-foreground">
-            {item.analysis.platform} · {item.analysis.category} · confidence {item.analysis.confidence}
-            {item.analysis.targetUser ? ` · ${item.analysis.targetUser}` : ""}
+          <p className="label-caps text-[10px] text-primary">
+            {item.analysis ? "AI idea analysis" : "App idea brief"}
           </p>
+          {problem && <p className="mt-1 text-muted-foreground">Problem: {problem}</p>}
+          {targetUser && <p className="mt-1 text-muted-foreground">For: {targetUser}</p>}
+          {wedge && <p className="mt-1 text-muted-foreground">Wedge: {wedge}</p>}
+          {item.analysis && (
+            <p className="mt-1 font-mono text-xs text-muted-foreground">
+              confidence {item.analysis.confidence}
+            </p>
+          )}
         </div>
       )}
 
       <div className="flex flex-wrap gap-2">
         {!item.analysis && (
           <button type="button" disabled={busy} onClick={() => onAnalyze(item.id)} className="btn-ghost px-3 py-1.5 text-xs">
-            Analyze with AI
+            Enrich with AI
           </button>
         )}
         <button type="button" disabled={busy} onClick={() => onStatus(item.id, item.status === "saved" ? "new" : "saved")} className="btn-ghost px-3 py-1.5 text-xs">
@@ -344,8 +379,8 @@ export default function EnginePage() {
             Idea Engine
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Pulls public API/RSS signals from tech news, communities, GitHub, app stores and reports,
-            ranks them, and auto-analyzes your top picks each run. No HTML scraping — manual sources use link intake.
+            Turns public API/RSS signals and best-effort public-page scrapes into app and web-app ideas only.
+            Generic news is filtered out; every item gets an idea brief, and AI enriches your top picks each run.
           </p>
         </div>
         <Button onClick={() => void runNow()} loading={running} className="min-h-[44px]">
@@ -377,7 +412,6 @@ export default function EnginePage() {
                     <input
                       type="checkbox"
                       checked={s.enabled}
-                      disabled={s.kind === "manual"}
                       onChange={(e) => void patchSource(s.key, { enabled: e.target.checked })}
                       aria-label={`Enable ${s.label}`}
                     />
@@ -385,65 +419,57 @@ export default function EnginePage() {
                   </label>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{s.description}</p>
-                {s.kind === "manual" ? (
-                  <p className="mt-2 rounded border border-score-medium/30 bg-score-medium/10 px-2 py-1 text-xs text-score-medium">
-                    {s.manualReason} Use Hunter intake to paste a link.
-                  </p>
-                ) : (
-                  <>
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                      <label className="flex items-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          checked={s.autoAnalyze}
-                          onChange={(e) => void patchSource(s.key, { autoAnalyze: e.target.checked })}
-                        />
-                        auto-analyze top
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={10}
-                        value={s.topN}
-                        onChange={(e) => void patchSource(s.key, { topN: Number(e.target.value) })}
-                        className="w-16 rounded border border-border bg-background px-2 py-1 font-mono text-xs"
-                        aria-label={`Auto-analyze top N for ${s.label}`}
-                      />
-                      {s.lastSyncedAt && <span>synced {s.lastSyncedAt.slice(0, 10)}</span>}
-                    </div>
-                    {s.needsToken && (
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <input
-                          type="password"
-                          value={tokenInputs[s.key] ?? ""}
-                          onChange={(e) => setTokenInputs((v) => ({ ...v, [s.key]: e.target.value }))}
-                          placeholder={s.hasToken ? "Token saved — enter new to replace" : s.tokenLabel || "API token"}
-                          className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1 text-xs"
-                        />
-                        <button
-                          type="button"
-                          className="btn-ghost px-2 py-1 text-xs"
-                          onClick={() => {
-                            const token = (tokenInputs[s.key] ?? "").trim();
-                            if (!token) return;
-                            void patchSource(s.key, { token });
-                            setTokenInputs((v) => ({ ...v, [s.key]: "" }));
-                          }}
-                        >
-                          Save token
-                        </button>
-                        {s.hasToken && (
-                          <button
-                            type="button"
-                            className="btn-ghost px-2 py-1 text-xs"
-                            onClick={() => void patchSource(s.key, { clearToken: true })}
-                          >
-                            Clear
-                          </button>
-                        )}
-                      </div>
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={s.autoAnalyze}
+                      onChange={(e) => void patchSource(s.key, { autoAnalyze: e.target.checked })}
+                    />
+                    auto-analyze top
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={s.topN}
+                    onChange={(e) => void patchSource(s.key, { topN: Number(e.target.value) })}
+                    className="w-16 rounded border border-border bg-background px-2 py-1 font-mono text-xs"
+                    aria-label={`Auto-analyze top N for ${s.label}`}
+                  />
+                  {s.lastSyncedAt && <span>synced {s.lastSyncedAt.slice(0, 10)}</span>}
+                </div>
+                {s.needsToken && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input
+                      type="password"
+                      value={tokenInputs[s.key] ?? ""}
+                      onChange={(e) => setTokenInputs((v) => ({ ...v, [s.key]: e.target.value }))}
+                      placeholder={s.hasToken ? "Token saved — enter new to replace" : s.tokenLabel || "API token"}
+                      className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1 text-xs"
+                    />
+                    <button
+                      type="button"
+                      className="btn-ghost px-2 py-1 text-xs"
+                      onClick={() => {
+                        const token = (tokenInputs[s.key] ?? "").trim();
+                        if (!token) return;
+                        void patchSource(s.key, { token });
+                        setTokenInputs((v) => ({ ...v, [s.key]: "" }));
+                      }}
+                    >
+                      Save token
+                    </button>
+                    {s.hasToken && (
+                      <button
+                        type="button"
+                        className="btn-ghost px-2 py-1 text-xs"
+                        onClick={() => void patchSource(s.key, { clearToken: true })}
+                      >
+                        Clear
+                      </button>
                     )}
-                  </>
+                  </div>
                 )}
               </div>
             ))}
@@ -491,9 +517,9 @@ export default function EnginePage() {
               aria-label="Filter by platform"
             >
               <option value="">Any platform</option>
-              <option value="mobile">Mobile</option>
-              <option value="web">Web</option>
-              <option value="unknown">Unknown</option>
+              <option value="mobile">Mobile app</option>
+              <option value="web">Web app</option>
+              <option value="both">Mobile + Web</option>
             </select>
             <select
               value={statusFilter}

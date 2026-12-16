@@ -4,6 +4,10 @@ import { fetchSourceItems } from "./adapters.ts";
 import { autoAnalyzeTopNew } from "./analyze.ts";
 import { decryptEngineConfig, ensureEngineConfigs } from "./config.ts";
 import { normalizeEngineItem } from "./normalize.ts";
+import {
+  buildIdeaBrief,
+  isAppWebIdeaSignal,
+} from "./idea.ts";
 import { computeSignalScore } from "./score.ts";
 import {
   ENGINE_SOURCE_MAP,
@@ -56,30 +60,6 @@ export async function syncUserEngine(
       select: { id: true },
     });
 
-    if (meta.kind === "manual") {
-      const reason = meta.manualReason ?? "Manual-only source (no scraping).";
-      await prisma.engineSourceRun.update({
-        where: { id: run.id },
-        data: { status: "skipped", error: reason, finishedAt: new Date() },
-      });
-      await prisma.engineSourceConfig.update({
-        where: { id: cfg.id },
-        data: { lastSyncedAt: new Date() },
-      }).catch(() => {});
-      runs.push({
-        id: run.id,
-        sourceKey,
-        label: meta.label,
-        status: "skipped",
-        found: 0,
-        inserted: 0,
-        updated: 0,
-        analyzed: 0,
-        error: reason,
-      });
-      continue;
-    }
-
     try {
       const stored = await decryptEngineConfig(cfg.configEnc);
       const fetched = await fetchSourceItems(sourceKey, {
@@ -95,6 +75,11 @@ export async function syncUserEngine(
         if (!raw?.title || !raw?.url) continue;
         const normalized = normalizeEngineItem({ ...raw, sourceKey });
         if (!normalized.canonicalHash || !normalized.url) continue;
+        // Strict app / web-app idea filter — drops generic news/essays.
+        if (!isAppWebIdeaSignal(normalized)) continue;
+        const brief = buildIdeaBrief(normalized);
+        normalized.platformHint = brief.platform;
+        normalized.tags = [...new Set([...(normalized.tags ?? []), ...brief.tags])].slice(0, 10);
         if (!batch.has(normalized.canonicalHash)) batch.set(normalized.canonicalHash, normalized);
       }
       const items = [...batch.values()].slice(0, 30);
@@ -111,6 +96,7 @@ export async function syncUserEngine(
 
       for (const item of items) {
         const score = computeSignalScore(item, now.getTime());
+        const brief = buildIdeaBrief(item);
         const values = {
           sourceKey,
           externalId: item.externalId ?? null,
@@ -122,8 +108,9 @@ export async function syncUserEngine(
           publishedAt: item.publishedAt ?? null,
           tags: JSON.stringify(item.tags ?? []),
           metrics: JSON.stringify(item.metrics ?? {}),
-          platformHint: item.platformHint ?? "unknown",
+          platformHint: brief.platform,
           signalScore: score,
+          ideaBrief: JSON.stringify(brief),
           fetchedAt: now,
         };
         await prisma.engineItem.upsert({
