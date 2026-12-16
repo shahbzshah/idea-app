@@ -192,12 +192,11 @@ export default function StitchPromptPage() {
       new Date(idea.updatedAt).getTime() >
         new Date(prompt.generatedAt ?? prompt.updatedAt ?? 0).getTime() + 60_000
   );
-  // A generation claim younger than 6 minutes means a run is still in flight
-  // (or the server died mid-run). Surface it and block re-sending, instead of
-  // letting the button look dead or firing a duplicate build.
+  // A generation claim younger than 2 minutes means a run is still in flight.
+  // The job heartbeat keeps active runs fresh; stale jobs can be resumed.
   const generationInFlight = Boolean(
     prompt?.generatingAt &&
-      Date.now() - new Date(prompt.generatingAt).getTime() < 6 * 60 * 1000
+      Date.now() - new Date(prompt.generatingAt).getTime() < 2 * 60 * 1000
   );
   // Palette picked by the app from the colour library (see
   // src/lib/palettes.ts) — deterministic per project, shown in the
@@ -508,7 +507,7 @@ export default function StitchPromptPage() {
     } catch (err) {
       if (err instanceof DOMException && err.name === "TimeoutError") {
         setError(
-          "Stitch didn't respond in time. Check the Stitch API key under My AI, then try Sync from Stitch."
+          "Stitch didn't respond in time. The job was saved and can be resumed: click Send to Stitch (auto) again after a minute, or use Sync from Stitch to pull finished screens. Check your Stitch API key in Settings - Integrations if it keeps failing."
         );
       } else {
         setError(err instanceof Error ? err.message : "Stitch generation failed.");

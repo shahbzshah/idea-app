@@ -15,7 +15,6 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   scanJobs     ScanJob[]
-  intakeJobs   IntakeJob[]
   scoreHistories OpportunityScoreHistory[]
   projects     Project[]
   isAdmin      Boolean   @default(false)
@@ -31,6 +30,16 @@ model User {
   engineSources EngineSourceConfig[]
   engineItems  EngineItem[]
   engineRuns   EngineSourceRun[]
+  analyticsEvents AnalyticsEvent[]
+  /// Pending email change: old email stays active until the token is verified.
+  pendingEmail String?
+  emailChangeTokenHash String?
+  emailChangeExpiresAt DateTime?
+  /// JSON preferences: exportTool, engineTopics, engineExclude,
+  /// engineAnalyzePerRun, digestOptIn.
+  preferences String?
+  /// Last automatic (cron) Engine run for this user.
+  lastEngineAutoRunAt DateTime?
 }
 
 /// Per-user Idea Engine source configuration (keyed by sourceKey).
@@ -103,6 +112,36 @@ model EngineSourceRun {
   @@index([userId, startedAt])
 }
 
+/// Shared source health (not per-user), updated after each source run.
+model EngineSourceHealth {
+  id         String   @id @default(cuid())
+  sourceKey  String   @unique
+  status     String   @default("unknown") // ok | error | unknown
+  httpStatus Int?
+  lastError  String?
+  checkedAt  DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+/// Privacy-safe product funnel events. No secrets or content in props.
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  sourceKey String?
+  itemId    String?
+  projectId String?
+  ideaId    String?
+  props     String?
+  createdAt DateTime @default(now())
+
+  @@index([name, createdAt])
+  @@index([sourceKey, createdAt])
+  @@index([userId, createdAt])
+}
+
 /// Per-user GitHub OAuth connection. The token is encrypted with the app
 /// secret; a user can only ever push with their own connection.
 model GitHubConnection {
@@ -138,6 +177,8 @@ model Project {
   techDecisions String? // JSON object of locked technical decisions {database, frontend, backend, auth, speech, sync, hosting} — injected into all doc generation; one decision, propagated everywhere
   status       String         @default("refine") // hunter | refine | design | docs | export — current pipeline stage
   archivedAt   DateTime?      // set when the project is archived
+  shippedAt    DateTime?      // marked shipped by its owner
+  shippedUrl   String?        // optional live URL
   notes        String?        @db.Text
   decisions    String?        // JSON array of applied refine decisions — persists the decisions log
   coverageOverrides String?   // JSON object { "<versionKey>": { "<feature>": boolean } } — Stitch coverage audit ticks
@@ -147,6 +188,7 @@ model Project {
   ideas        Idea[]
   shareTokens  ShareToken[]
   stitchPrompt StitchPrompt?
+  stitchJobs   StitchGenerationJob[]
   uploads      Upload[]
   userId       String?
   user         User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -196,6 +238,30 @@ model StitchPrompt {
   generatingAt     DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+/// Durable auto-Stitch generation job. One job per project + generation key;
+/// retries/resumes reuse the same Stitch-side project instead of duplicating.
+model StitchGenerationJob {
+  id                String    @id @default(cuid())
+  projectId         String
+  project           Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  generationKey     String
+  status            String    @default("queued") // queued | generating | generated | importing | completed | failed | cancelled
+  externalProjectId String?
+  batchId           String?
+  attempts          Int       @default(0)
+  lastErrorCode     String?
+  lastErrorMessage  String?
+  startedAt         DateTime  @default(now())
+  heartbeatAt       DateTime  @default(now())
+  finishedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([projectId, generationKey])
+  @@index([projectId, status])
+  @@index([status, heartbeatAt])
 }
 
 model Upload {
@@ -330,32 +396,6 @@ model Opportunity {
   // application code (scan + watchlist routes) instead.
 }
 
-model IntakeJob {
-  id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  source        String // upload | link | own-idea
-  status        String   @default("awaiting_confirm") // queued | preparing | understanding | awaiting_confirm | researching | done | failed
-  originalName  String?
-  mimeType      String?
-  sizeBytes     Int?
-  linkUrl       String?
-  caption       String?  @db.Text
-  // Derived media only — the uploaded file itself is never stored. For an
-  // image: the downscaled image. For video: contact sheet + sharpest
-  // frames. Purged (set null) when research completes; the thumbnail then
-  // lives on the Opportunity row only.
-  mediaJson     String?  @db.Text // { thumbnail: string, frames: string[] }
-  draftJson     String   @db.Text // validated §5 draft (see lib/hunter/understanding)
-  opportunityId String?
-  scanJobId     String?
-  error         String?  @db.Text // plain-language failure, if any
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  @@index([userId])
-  @@index([status])
-}
 
 // ---- Power & Accuracy plan models ----
 //

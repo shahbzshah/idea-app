@@ -2,7 +2,7 @@
  * AI adapter — OpenAI-compatible chat completions. Default provider is
  * MegahAI (https://megahai.onrender.com/v1, unified app-wide key in Settings;
  * model defaults to "auto" and can be set to e.g. "auto:code"); a signed-in
- * user with their own OpenAI-compatible config (My AI page) uses their own
+ * user with their own OpenAI-compatible config (Settings AI page) uses their own
  * endpoint/key/model instead. Resolution is per call via opts.userId.
  */
 
@@ -29,7 +29,7 @@ export async function resolveAi(userId?: string | null): Promise<ResolvedAi> {
       const key = stored.apiKeyEnc ? await decryptStoredKey(stored.apiKeyEnc) : null;
       if (!key) {
         throw new AIConfigError(
-          "Your OpenAI-compatible API key is missing. Add it in My AI settings."
+          "Your OpenAI-compatible API key is missing. Add it in Settings -> AI."
         );
       }
       return {
@@ -110,7 +110,7 @@ export class AIConfigError extends Error {}
 export function aiErrorMessage(err: unknown): string {
   const msg = err instanceof Error ? err.message : "";
   if (msg.includes("Your OpenAI-compatible API key is missing")) {
-    return "Your OpenAI-compatible API key is missing. Add it under My AI.";
+    return "Your OpenAI-compatible API key is missing. Add it in Settings.";
   }
   if (msg.includes("MEGAHAI_API_KEY is not set")) {
     return "No MegahAI API key is set. Add one in Settings → MegahAI API Key.";
@@ -120,12 +120,12 @@ export function aiErrorMessage(err: unknown): string {
     const status = oa[1];
     const tried = msg.match(/\(model ([^)]+)\)/)?.[1];
     if (status === "401")
-      return "Your AI provider rejected the API key (401). Check the key under My AI.";
+      return "Your AI provider rejected the API key (401). Check the key in Settings.";
     if (status === "404")
-      return `Your AI provider doesn't offer that model (404${tried ? ` — tried '${tried}'` : ""}). Check the model name under My AI.`;
+      return `Your AI provider doesn't offer that model (404${tried ? ` — tried '${tried}'` : ""}). Check the model name in Settings.`;
     if (status === "429")
       return "Your AI provider rate limit (429). Wait a minute and try again.";
-    return `Your AI provider returned an error (${status}${tried ? ` — tried '${tried}'` : ""}). Check the base URL, key and model under My AI.`;
+    return `Your AI provider returned an error (${status}${tried ? ` — tried '${tried}'` : ""}). Check the base URL, key and model in Settings.`;
   }
   const m = msg.match(/megahai API error (\d+)/i);
   // The model the server actually tried — naming it is the difference

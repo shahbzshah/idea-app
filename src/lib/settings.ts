@@ -90,7 +90,7 @@ export const SETTING_DEFS = [
   {
     key: "STITCH_API_KEY",
     label: "Stitch API Key (shared default)",
-    hint: "Lets the Design page auto-generate screens via Google Stitch (@google/stitch-sdk) when a user has no key of their own. Create one in Stitch Settings → API keys. Users' own keys (My AI page) take precedence.",
+    hint: "Lets the Design page auto-generate screens via Google Stitch (@google/stitch-sdk) when a user has no key of their own. Create one in Stitch Settings → API keys. Users' own keys (Settings AI page) take precedence.",
     secret: true,
     env: "STITCH_API_KEY",
   },
@@ -212,8 +212,11 @@ export function normalizePublicKeyPem(pem: string): string {
 export async function settingsStatus(): Promise<
   { key: string; label: string; hint: string; secret: boolean; multiline: boolean; configured: boolean; fromEnv: boolean; updatedAt: string | null }[]
 > {
+  const defs = SETTING_DEFS.filter(
+    (d) => !(process.env.NODE_ENV === "production" && d.key === "DEV_NO_AUTH_UNTIL")
+  );
   return Promise.all(
-    SETTING_DEFS.map(async (d) => {
+    defs.map(async (d) => {
       const envSet = !!process.env[d.env];
       // Always read the DB row: a saved value overrides env at runtime
       // (getSetting reads DB first), so the status must show it. Before

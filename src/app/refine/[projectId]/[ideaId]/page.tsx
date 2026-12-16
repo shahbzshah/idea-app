@@ -99,6 +99,7 @@ export default function RefinePage({
   const [draftError, setDraftError] = useState("");
   const [briefUpdatedAt, setBriefUpdatedAt] = useState<string | null>(null);
   const [briefContent, setBriefContent] = useState<string | null>(null);
+  const [saveContinueBusy, setSaveContinueBusy] = useState(false);
   const [analysisText, setAnalysisText] = useState<string | null>(null);
   const [ideaJustUpdated, setIdeaJustUpdated] = useState(false);
   const [showFullIdea, setShowFullIdea] = useState(false);
@@ -435,6 +436,36 @@ export default function RefinePage({
 
   function saveBrief() {
     send(undefined, "Save the refined brief now — write the complete file with everything we've decided.");
+  }
+
+  /** Save a deterministic brief, approve the idea, and open Design (which
+   * generates the Stitch prompt). No chat round-trip required. */
+  async function saveBriefAndContinue() {
+    if (!ideaId || saveContinueBusy) return;
+    setSaveContinueBusy(true);
+    setError("");
+    try {
+      const res = await apiFetch("/api/refine/save-brief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, ideaId }),
+      });
+      if (res.status === 401) return;
+      const data = (await readJson(res)) as {
+        brief?: string;
+        updatedAt?: string;
+        designUrl?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) throw new Error(data?.error || "Could not save the brief.");
+      if (data?.brief) setBriefContent(data.brief);
+      if (data?.updatedAt) setBriefUpdatedAt(data.updatedAt);
+      toast("Brief saved — opening Design to generate your prompt.", "success");
+      window.location.href = data?.designUrl || `/stitch/${projectId}/${ideaId}`;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the brief.");
+      setSaveContinueBusy(false);
+    }
   }
 
   /** Direct pitch edit — the pitch is otherwise only changeable through the
@@ -1217,18 +1248,26 @@ export default function RefinePage({
 
           {/* Proceed CTA */}
           {ideaId && (
-            <div className="pt-2">
-              <Link
-                href={`/stitch/${projectId}/${ideaId}`}
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => void saveBriefAndContinue()}
+                disabled={saveContinueBusy || sending}
                 className="btn-primary w-full !flex-col !items-stretch !gap-0.5 !px-5 !py-4 text-left"
               >
                 <span className="flex items-center justify-between gap-2 font-serif text-lg font-medium leading-tight">
-                  Proceed to Stage 3: Design
+                  {saveContinueBusy ? "Saving brief..." : "Save brief & continue"}
                   <span className="material-symbols shrink-0 text-[20px]">arrow_forward</span>
                 </span>
                 <span className="font-mono text-[11px] text-primary-foreground/80">
-                  Continues to the Design stage with this brief
+                  Saves the brief, approves the idea, and opens Design to generate the prompt
                 </span>
+              </button>
+              <Link
+                href={`/stitch/${projectId}/${ideaId}`}
+                className="text-center text-xs text-muted-foreground underline hover:text-foreground"
+              >
+                Or open Design without saving
               </Link>
             </div>
           )}

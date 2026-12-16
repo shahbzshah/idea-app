@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { trackEvent } from "@/lib/analytics";
 import type { EngineAnalysis } from "@/lib/engine/sources";
 
 export const runtime = "nodejs";
@@ -115,6 +116,15 @@ export async function POST(
       status: "approved",
     },
     select: { id: true },
+  });
+
+  await trackEvent({
+    userId: auth.user.id,
+    name: "engine_item_sent_to_refine",
+    sourceKey: item.sourceKey,
+    itemId: item.id,
+    projectId: project.id,
+    ideaId: idea.id,
   });
 
   return NextResponse.json({

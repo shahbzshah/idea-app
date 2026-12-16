@@ -81,7 +81,7 @@ export async function POST(req: Request) {
   } catch (err) {
     if (err instanceof StitchNotConnectedError) {
       return NextResponse.json(
-        { error: "Stitch is not connected yet. Add your Stitch API key under My AI.", needsKey: true },
+        { error: "Stitch is not connected yet. Add your Stitch API key in Settings.", needsKey: true },
         { status: 409 }
       );
     }
@@ -95,7 +95,7 @@ export async function POST(req: Request) {
     const friendly = raw.includes("STITCH_DOWNLOAD_BLOCKED")
       ? "Stitch blocks API-key downloads of screen HTML right now. Download the ZIP in Stitch and drop it in the Artifact Archive — it imports exactly the same way."
       : code === "AUTH_FAILED"
-        ? "Stitch rejected the API key. Reconnect it under My AI."
+        ? "Stitch rejected the API key. Reconnect it in Settings."
         : code === "RATE_LIMITED"
           ? "Stitch rate limit hit. Wait a minute and try syncing again."
           : "Sync failed. Try the Sync button again, or drop the ZIP in the Archive below.";

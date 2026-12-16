@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { isEngineSourceKey } from "@/lib/engine/sources";
+import {
+  isEngineSourceKey,
+  type EngineSourceKey,
+} from "@/lib/engine/sources";
+import { canonicalHash, normalizeEngineItem } from "@/lib/engine/normalize";
+import { buildIdeaBrief } from "@/lib/engine/idea";
+import { computeSignalScore } from "@/lib/engine/score";
+import { trackEvent } from "@/lib/analytics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,7 +53,8 @@ export async function GET(req: Request) {
     ideaBrief: { not: null },
   };
 
-  if (source && isEngineSourceKey(source)) where.sourceKey = source;
+  if (source === "manual") where.sourceKey = "manual";
+  else if (source && isEngineSourceKey(source)) where.sourceKey = source;
   if (["mobile", "web", "both"].includes(platform)) where.platformHint = platform;
   if (["new", "saved", "analyzed", "dismissed"].includes(status)) where.status = status;
   else where.status = { not: "dismissed" };
@@ -101,4 +109,94 @@ export async function GET(req: Request) {
     limit,
     hasMore: page * limit < total,
   });
+}
+
+/** POST /api/engine/items — add a manual link or idea directly to Engine. */
+export async function POST(req: Request) {
+  const auth = await requireUser(req);
+  if ("response" in auth) return auth.response;
+  const body = (await req.json().catch(() => ({}))) as {
+    idea?: unknown;
+    url?: unknown;
+  };
+  const idea = typeof body.idea === "string" ? body.idea.trim() : "";
+  const rawUrl = typeof body.url === "string" ? body.url.trim() : "";
+  if (idea.length < 8) {
+    return NextResponse.json(
+      { error: "Describe the idea in at least 8 characters." },
+      { status: 400 }
+    );
+  }
+  if (idea.length > 900) {
+    return NextResponse.json({ error: "Idea text is too long." }, { status: 400 });
+  }
+  let url = "";
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
+      url = parsed.toString();
+    } catch {
+      return NextResponse.json(
+        { error: "Source URL must start with http:// or https://." },
+        { status: 400 }
+      );
+    }
+  }
+  const seed = url || `manual:${idea.toLowerCase()}`;
+  const hash = canonicalHash(seed);
+  if (!url) url = `https://manual.local/${hash.slice(0, 12)}`;
+  const now = new Date();
+  const sourceKey = "manual" as EngineSourceKey;
+  const normalized = normalizeEngineItem({
+    sourceKey,
+    type: "manual",
+    title: idea.slice(0, 240),
+    url,
+    summary: idea,
+    tags: ["manual"],
+    publishedAt: now,
+  });
+  const brief = buildIdeaBrief(normalized);
+  normalized.platformHint = brief.platform;
+  normalized.tags = [...new Set([...(normalized.tags ?? []), ...brief.tags])].slice(0, 10);
+  const score = computeSignalScore(normalized, now.getTime());
+  const row = await prisma.engineItem.upsert({
+    where: { userId_canonicalHash: { userId: auth.user.id, canonicalHash: hash } },
+    create: {
+      userId: auth.user.id,
+      sourceKey: "manual",
+      canonicalHash: hash,
+      externalId: null,
+      type: "manual",
+      title: normalized.title,
+      url: normalized.url,
+      summary: normalized.summary ?? idea,
+      author: null,
+      publishedAt: now,
+      tags: JSON.stringify(normalized.tags ?? []),
+      metrics: JSON.stringify({}),
+      platformHint: brief.platform,
+      signalScore: Math.max(75, score),
+      ideaBrief: JSON.stringify(brief),
+      fetchedAt: now,
+    },
+    update: {
+      title: normalized.title,
+      url: normalized.url,
+      summary: normalized.summary ?? idea,
+      tags: JSON.stringify(normalized.tags ?? []),
+      platformHint: brief.platform,
+      signalScore: Math.max(75, score),
+      ideaBrief: JSON.stringify(brief),
+      fetchedAt: now,
+    },
+  });
+  await trackEvent({
+    userId: auth.user.id,
+    name: "engine_manual_item_added",
+    sourceKey: "manual",
+    itemId: row.id,
+  });
+  return NextResponse.json({ ok: true, item: { ...row, sourceKey: "manual" } }, { status: 201 });
 }

@@ -18,6 +18,8 @@ async function ownedProject(userId: string, id: string) {
       platform: true,
       coverageOverrides: true,
       coverageAi: true,
+      shippedAt: true,
+      shippedUrl: true,
     },
   });
 }
@@ -72,6 +74,8 @@ export async function PATCH(
       coverageOverrides?: string | null;
       coverageAi?: string | null;
       platform?: string | null;
+      shippedAt?: Date | null;
+      shippedUrl?: string | null;
     } = {};
 
     // --- Worker F: extended PATCH fields (rename / notes / archive) ---
@@ -96,6 +100,16 @@ export async function PATCH(
 
     if ("archived" in body) {
       data.archivedAt = body.archived ? new Date() : null;
+    }
+    if ("shipped" in body) {
+      data.shippedAt = body.shipped ? new Date() : null;
+    }
+    if ("shippedUrl" in body) {
+      const raw = body.shippedUrl;
+      data.shippedUrl =
+        raw === null || String(raw).trim() === ""
+          ? null
+          : String(raw).trim().slice(0, 500);
     }
     // --- end Worker F addition ---
 
@@ -263,6 +277,8 @@ export async function PATCH(
         decisions: true,
         techDecisions: true,
         platform: true,
+        shippedAt: true,
+        shippedUrl: true,
       },
     });
     return NextResponse.json({ project });

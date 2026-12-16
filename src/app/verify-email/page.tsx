@@ -9,5 +9,9 @@ import VerifyEmailCard from "@/components/VerifyEmailCard";
  */
 export default function LegacyVerifyEmailPage() {
   const searchParams = useSearchParams();
+  const changeToken = searchParams.get("change");
+  if (changeToken) {
+    return <VerifyEmailCard token={changeToken} changeEmail />;
+  }
   return <VerifyEmailCard token={searchParams.get("token") ?? ""} />;
 }

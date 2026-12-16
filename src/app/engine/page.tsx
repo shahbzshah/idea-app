@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch, readJson } from "@/lib/api";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { Button, Card, EmptyState, LoadingState, toast } from "@/components/ui";
+import QuotaIndicator from "@/components/QuotaIndicator";
 import type { EngineAnalysis } from "@/lib/engine/sources";
 
 type IdeaBrief = {
@@ -27,10 +28,17 @@ type SourceRow = {
   needsToken: string | null;
   tokenLabel: string | null;
   enabled: boolean;
+  defaultEnabled: boolean;
   autoAnalyze: boolean;
   topN: number;
   hasToken: boolean;
   lastSyncedAt: string | null;
+  health: {
+    status: string;
+    httpStatus: number | null;
+    lastError: string | null;
+    checkedAt: string;
+  } | null;
 };
 
 type ItemRow = {
@@ -81,6 +89,7 @@ function ItemCard({
   onAnalyze,
   onStatus,
   onToRefine,
+  onFeedback,
 }: {
   item: ItemRow;
   sourceLabel: string;
@@ -88,6 +97,7 @@ function ItemCard({
   onAnalyze: (id: string) => void;
   onStatus: (id: string, status: string) => void;
   onToRefine: (id: string) => void;
+  onFeedback: (id: string, feedback: "good" | "weak") => void;
 }) {
   const metrics = Object.entries(item.metrics ?? {}).filter(([, v]) => typeof v === "number" && v > 0).slice(0, 4);
   const idea = item.analysis?.idea || item.ideaBrief?.idea || item.title;
@@ -116,19 +126,29 @@ function ItemCard({
             <span className="font-mono text-score-high">score {Math.round(item.signalScore)}</span>
             {item.status !== "new" && <span className="font-mono text-[10px] uppercase">{item.status}</span>}
           </div>
-          <a
-            href={item.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-serif text-lg font-medium leading-snug text-foreground hover:text-primary"
-          >
-            {idea}
-          </a>
+          {item.sourceKey === "manual" ? (
+            <span className="font-serif text-lg font-medium leading-snug text-foreground">
+              {idea}
+            </span>
+          ) : (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-serif text-lg font-medium leading-snug text-foreground hover:text-primary"
+            >
+              {idea}
+            </a>
+          )}
           <p className="mt-1 text-xs text-muted-foreground">
             Source:{" "}
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
-              {item.title}
-            </a>
+            {item.sourceKey === "manual" ? (
+              <span>Manually added idea</span>
+            ) : (
+              <a href={item.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+                {item.title}
+              </a>
+            )}
           </p>
         </div>
       </div>
@@ -171,6 +191,12 @@ function ItemCard({
         <button type="button" disabled={busy} onClick={() => onStatus(item.id, "dismissed")} className="btn-ghost px-3 py-1.5 text-xs">
           Dismiss
         </button>
+        <button type="button" disabled={busy} onClick={() => onFeedback(item.id, "good")} className="btn-ghost px-3 py-1.5 text-xs">
+          Good idea
+        </button>
+        <button type="button" disabled={busy} onClick={() => onFeedback(item.id, "weak")} className="btn-ghost px-3 py-1.5 text-xs">
+          Weak idea
+        </button>
         <button type="button" disabled={busy} onClick={() => onToRefine(item.id)} className="btn-primary px-3 py-1.5 text-xs">
           Send to Refine
         </button>
@@ -195,9 +221,16 @@ export default function EnginePage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [runNote, setRunNote] = useState<string | null>(null);
   const [tokenInputs, setTokenInputs] = useState<Record<string, string>>({});
+  const [analyzeCap, setAnalyzeCap] = useState(3);
+  const [topicsInput, setTopicsInput] = useState("");
+  const [excludeInput, setExcludeInput] = useState("");
+  const [prefsSaving, setPrefsSaving] = useState(false);
+  const [manualIdea, setManualIdea] = useState("");
+  const [manualUrl, setManualUrl] = useState("");
+  const [manualSaving, setManualSaving] = useState(false);
 
   const sourceLabel = useCallback(
-    (key: string) => sources.find((s) => s.key === key)?.label ?? key,
+    (key: string) => sources.find((s) => s.key === key)?.label ?? (key === "manual" ? "Manual" : key),
     [sources]
   );
 
@@ -244,10 +277,32 @@ export default function EnginePage() {
     }
   }, []);
 
+  const loadPreferences = useCallback(async () => {
+    try {
+      const res = await apiFetch("/api/me/preferences");
+      if (res.status === 401) return;
+      const data = (await readJson(res)) as {
+        preferences?: {
+          engineAnalyzePerRun?: number;
+          engineTopics?: string[];
+          engineExclude?: string[];
+        };
+      } | null;
+      if (data?.preferences) {
+        setAnalyzeCap(data.preferences.engineAnalyzePerRun ?? 3);
+        setTopicsInput((data.preferences.engineTopics ?? []).join(", "));
+        setExcludeInput((data.preferences.engineExclude ?? []).join(", "));
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   useEffect(() => {
     loadSources();
     loadRuns();
-  }, [loadSources, loadRuns]);
+    loadPreferences();
+  }, [loadSources, loadRuns, loadPreferences]);
 
   useEffect(() => {
     const t = window.setTimeout(() => void loadItems(), 250);
@@ -284,6 +339,8 @@ export default function EnginePage() {
       const data = (await readJson(res)) as {
         ok?: boolean;
         analyzed?: number;
+        analysisCap?: number;
+        skippedAnalysisReason?: string | null;
         sources?: Array<{ label?: string; sourceKey?: string; status?: string; inserted?: number; analyzed?: number; error?: string | null }>;
         error?: string;
       } | null;
@@ -295,7 +352,19 @@ export default function EnginePage() {
           (s.status === "ok" ? ` (+${s.inserted ?? 0} new, ${s.analyzed ?? 0} analyzed)` : "") +
           (s.error ? ` — ${s.error}` : "")
         );
-        setRunNote(`Run complete. ${data?.analyzed ?? 0} item(s) auto-analyzed. ${parts.join(" · ")}`);
+        const skipNote =
+          data?.skippedAnalysisReason === "cap"
+            ? ` Stopped at the per-run cap of ${data?.analysisCap ?? analyzeCap}.`
+            : data?.skippedAnalysisReason === "quota"
+              ? " Auto-analysis stopped: daily AI quota reached."
+              : data?.skippedAnalysisReason === "unverified"
+                ? " Auto-analysis stopped: verify your email to use AI."
+                : data?.skippedAnalysisReason === "error"
+                  ? " Auto-analysis stopped after an AI error."
+                  : "";
+        setRunNote(
+          `Run complete. ${data?.analyzed ?? 0} item(s) auto-analyzed (cap ${data?.analysisCap ?? analyzeCap}).${skipNote} ${parts.join(" | ")}`
+        );
         toast("Engine run complete", "success");
       }
       await Promise.all([loadItems(), loadSources(), loadRuns()]);
@@ -370,6 +439,82 @@ export default function EnginePage() {
     }
   }
 
+  async function savePreferences() {
+    setPrefsSaving(true);
+    try {
+      const list = (v: string) =>
+        v.split(",").map((x) => x.trim()).filter(Boolean);
+      const res = await apiFetch("/api/me/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          engineAnalyzePerRun: analyzeCap,
+          engineTopics: list(topicsInput),
+          engineExclude: list(excludeInput),
+        }),
+      });
+      if (!res.ok) {
+        toast("Could not save Engine preferences", "error");
+        return;
+      }
+      toast("Engine preferences saved", "success");
+    } catch {
+      toast("Could not save Engine preferences", "error");
+    } finally {
+      setPrefsSaving(false);
+    }
+  }
+
+  async function addManualItem() {
+    setManualSaving(true);
+    try {
+      const res = await apiFetch("/api/engine/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idea: manualIdea.trim(), url: manualUrl.trim() }),
+      });
+      const data = (await readJson(res)) as { error?: string } | null;
+      if (!res.ok) {
+        toast(data?.error || "Could not add idea", "error");
+        return;
+      }
+      setManualIdea("");
+      setManualUrl("");
+      toast("Idea added to Engine", "success");
+      await loadItems();
+    } catch {
+      toast("Could not add idea", "error");
+    } finally {
+      setManualSaving(false);
+    }
+  }
+
+  async function feedbackItem(id: string, feedback: "good" | "weak") {
+    setBusyId(id);
+    try {
+      const res = await apiFetch(`/api/engine/items/${id}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ feedback }),
+      });
+      const data = (await readJson(res)) as { signalScore?: number; error?: string } | null;
+      if (!res.ok) {
+        toast(data?.error || "Could not save feedback", "error");
+        return;
+      }
+      if (typeof data?.signalScore === "number") {
+        setItems((prev) =>
+          prev.map((it) => (it.id === id ? { ...it, signalScore: data.signalScore! } : it))
+        );
+      }
+      toast(feedback === "good" ? "Marked as a good idea" : "Marked as a weak idea", "success");
+    } catch {
+      toast("Could not save feedback", "error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-6 md:py-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -380,12 +525,15 @@ export default function EnginePage() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             Turns public API/RSS signals and best-effort public-page scrapes into app and web-app ideas only.
-            Generic news is filtered out; every item gets an idea brief, and AI enriches your top picks each run.
+            Each run auto-analyzes at most {analyzeCap} item(s) across all sources.
           </p>
         </div>
-        <Button onClick={() => void runNow()} loading={running} className="min-h-[44px]">
-          Run engine now
-        </Button>
+        <div className="flex items-center gap-2">
+          <QuotaIndicator />
+          <Button onClick={() => void runNow()} loading={running} className="min-h-[44px]">
+            Run engine now
+          </Button>
+        </div>
       </div>
 
       {runNote && (
@@ -396,6 +544,46 @@ export default function EnginePage() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
         <aside className="xl:col-span-4">
+          <Card className="mb-4 flex flex-col gap-3">
+            <div>
+              <h2 className="font-serif text-xl font-medium">Engine preferences</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Cap total AI analysis per run. Sources only supply eligible items.
+              </p>
+            </div>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              Auto-analyze max per run (0–5)
+              <input
+                type="number"
+                min={0}
+                max={5}
+                value={analyzeCap}
+                onChange={(e) => setAnalyzeCap(Math.min(5, Math.max(0, Number(e.target.value) || 0)))}
+                className="w-20 rounded border border-border bg-background px-2 py-1 font-mono text-xs"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              Topics to include (comma separated)
+              <input
+                value={topicsInput}
+                onChange={(e) => setTopicsInput(e.target.value)}
+                placeholder="e.g. productivity, ai, developer tools"
+                className="rounded border border-border bg-background px-2 py-1 text-xs"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              Keywords to exclude
+              <input
+                value={excludeInput}
+                onChange={(e) => setExcludeInput(e.target.value)}
+                placeholder="e.g. crypto, politics"
+                className="rounded border border-border bg-background px-2 py-1 text-xs"
+              />
+            </label>
+            <button type="button" onClick={() => void savePreferences()} disabled={prefsSaving} className="btn-secondary min-h-[36px] text-xs">
+              {prefsSaving ? "Saving..." : "Save preferences"}
+            </button>
+          </Card>
           <Card className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="font-serif text-xl font-medium">Sources</h2>
@@ -419,6 +607,21 @@ export default function EnginePage() {
                   </label>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{s.description}</p>
+                {s.health && s.health.status !== "ok" && (
+                  <p className="mt-1 text-xs font-medium text-score-low">
+                    {s.health.httpStatus === 403
+                      ? "Blocked by site (403)"
+                      : s.health.httpStatus
+                        ? `Source error (${s.health.httpStatus})`
+                        : "Source error"}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      · last checked {s.health.checkedAt.slice(0, 10)}
+                    </span>
+                  </p>
+                )}
+                {s.health?.status === "ok" && (
+                  <p className="mt-1 text-xs text-muted-foreground">Last checked OK · {s.health.checkedAt.slice(0, 10)}</p>
+                )}
                 <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                   <label className="flex items-center gap-1.5">
                     <input
@@ -426,7 +629,7 @@ export default function EnginePage() {
                       checked={s.autoAnalyze}
                       onChange={(e) => void patchSource(s.key, { autoAnalyze: e.target.checked })}
                     />
-                    auto-analyze top
+                    eligible for auto-analysis
                   </label>
                   <input
                     type="number"
@@ -492,6 +695,35 @@ export default function EnginePage() {
         </aside>
 
         <section className="flex min-w-0 flex-col gap-4 xl:col-span-8">
+          <Card className="flex flex-col gap-2">
+            <h2 className="font-serif text-xl font-medium">Add link or idea</h2>
+            <p className="text-xs text-muted-foreground">
+              Have your own idea or a source link? Add it here and it flows through the same Analyze and Send to Refine actions.
+            </p>
+            <textarea
+              value={manualIdea}
+              onChange={(e) => setManualIdea(e.target.value)}
+              rows={2}
+              placeholder="Describe the app or web-app idea..."
+              className="rounded border border-border bg-background px-2 py-2 text-sm"
+            />
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={manualUrl}
+                onChange={(e) => setManualUrl(e.target.value)}
+                placeholder="Optional source URL (https://...)"
+                className="min-w-[200px] flex-1 rounded border border-border bg-background px-2 py-1.5 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => void addManualItem()}
+                disabled={manualSaving || manualIdea.trim().length < 8}
+                className="btn-secondary min-h-[38px] text-xs"
+              >
+                {manualSaving ? "Adding..." : "Add to Engine"}
+              </button>
+            </div>
+          </Card>
           <div className="flex flex-wrap items-center gap-2">
             <input
               value={search}
@@ -555,6 +787,7 @@ export default function EnginePage() {
                 onAnalyze={analyzeItem}
                 onStatus={setItemStatus}
                 onToRefine={toRefine}
+                onFeedback={feedbackItem}
               />
             ))
           )}

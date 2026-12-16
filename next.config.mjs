@@ -3,6 +3,14 @@ import { PHASE_PRODUCTION_SERVER } from "next/constants.js";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Optional isolated output dir (handy when a dev server owns .next).
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  async redirects() {
+    return [
+      { source: "/account", destination: "/settings", permanent: false },
+      { source: "/admin", destination: "/settings?tab=admin-overview", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

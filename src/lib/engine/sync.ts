@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/db";
 import { getGitHubConnection } from "@/lib/github-connection";
 import { fetchSourceItems } from "./adapters.ts";
-import { autoAnalyzeTopNew } from "./analyze.ts";
+import { autoAnalyzeTopNewDetailed } from "./analyze.ts";
 import { decryptEngineConfig, ensureEngineConfigs } from "./config.ts";
+import { getUserPreferences } from "@/lib/user-preferences";
+import { trackEvent } from "@/lib/analytics";
 import { normalizeEngineItem } from "./normalize.ts";
 import {
   buildIdeaBrief,
@@ -31,6 +33,8 @@ export type EngineSyncResult = {
   ok: boolean;
   sources: EngineRunSummary[];
   analyzed: number;
+  analysisCap: number;
+  skippedAnalysisReason: "cap" | "unverified" | "quota" | "error" | null;
 };
 
 export async function syncUserEngine(
@@ -48,8 +52,48 @@ export async function syncUserEngine(
       (!requested || requested.length === 0 || requested.includes(c.sourceKey))
   );
   const githubConn = await getGitHubConnection(userId).catch(() => null);
+  const prefs = await getUserPreferences(userId);
+  const feedbackItems = await prisma.engineItem
+    .findMany({
+      where: {
+        userId,
+        status: { in: ["saved", "dismissed"] },
+        tags: { not: null },
+        updatedAt: { gte: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000) },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 200,
+      select: { tags: true, status: true },
+    })
+    .catch(() => []);
+  const tagWeights = new Map<string, number>();
+  for (const row of feedbackItems) {
+    let tags: unknown = [];
+    try {
+      tags = JSON.parse(row.tags ?? "[]");
+    } catch {
+      tags = [];
+    }
+    if (!Array.isArray(tags)) continue;
+    const delta = row.status === "saved" ? 1 : -1;
+    for (const raw of tags) {
+      const tag = String(raw).trim().toLowerCase();
+      if (!tag) continue;
+      tagWeights.set(tag, Math.max(-3, Math.min(3, (tagWeights.get(tag) ?? 0) + delta)));
+    }
+  }
   const runs: EngineRunSummary[] = [];
   let totalAnalyzed = 0;
+  let analysisBudget = prefs.engineAnalyzePerRun;
+  let skippedAnalysisReason: EngineSyncResult["skippedAnalysisReason"] = null;
+  const includeTopics = prefs.engineTopics;
+  const excludeTopics = prefs.engineExclude;
+  const matchesTopics = (text: string): boolean => {
+    const hay = text.toLowerCase();
+    if (excludeTopics.some((kw) => hay.includes(kw))) return false;
+    if (includeTopics.length === 0) return true;
+    return includeTopics.some((kw) => hay.includes(kw));
+  };
 
   for (const cfg of selected) {
     const sourceKey = cfg.sourceKey as EngineSourceKey;
@@ -80,6 +124,9 @@ export async function syncUserEngine(
         const brief = buildIdeaBrief(normalized);
         normalized.platformHint = brief.platform;
         normalized.tags = [...new Set([...(normalized.tags ?? []), ...brief.tags])].slice(0, 10);
+        if (!matchesTopics([normalized.title, normalized.summary ?? "", ...(normalized.tags ?? [])].join(" "))) {
+          continue;
+        }
         if (!batch.has(normalized.canonicalHash)) batch.set(normalized.canonicalHash, normalized);
       }
       const items = [...batch.values()].slice(0, 30);
@@ -95,7 +142,12 @@ export async function syncUserEngine(
       let updated = 0;
 
       for (const item of items) {
-        const score = computeSignalScore(item, now.getTime());
+        const baseScore = computeSignalScore(item, now.getTime());
+        const tagsForScore = (item.tags ?? []).map((t) => t.toLowerCase());
+        const affinity = tagsForScore.length
+          ? tagsForScore.reduce((sum, t) => sum + (tagWeights.get(t) ?? 0), 0) / tagsForScore.length
+          : 0;
+        const score = Math.max(0, Math.min(100, baseScore + affinity * 4));
         const brief = buildIdeaBrief(item);
         const values = {
           sourceKey,
@@ -126,10 +178,29 @@ export async function syncUserEngine(
       }
 
       let analyzed = 0;
-      if (cfg.autoAnalyze && cfg.topN > 0) {
-        analyzed = await autoAnalyzeTopNew(userId, sourceKey, cfg.topN);
-        totalAnalyzed += analyzed;
+      if (cfg.autoAnalyze && cfg.topN > 0 && !skippedAnalysisReason) {
+        if (analysisBudget <= 0) {
+          skippedAnalysisReason = "cap";
+        } else {
+          const outcome = await autoAnalyzeTopNewDetailed(
+            userId,
+            sourceKey,
+            Math.min(cfg.topN, analysisBudget)
+          );
+          analyzed = outcome.analyzed;
+          totalAnalyzed += analyzed;
+          analysisBudget = Math.max(0, analysisBudget - analyzed);
+          if (outcome.stoppedReason) skippedAnalysisReason = outcome.stoppedReason;
+        }
       }
+
+      await recordSourceHealth(sourceKey, "ok", null);
+      await trackEvent({
+        userId,
+        name: "engine_sync_completed",
+        sourceKey,
+        props: { found: fetched.length, inserted, updated, analyzed },
+      });
 
       await prisma.engineSourceRun.update({
         where: { id: run.id },
@@ -166,6 +237,13 @@ export async function syncUserEngine(
       await prisma.engineSourceConfig
         .update({ where: { id: cfg.id }, data: { lastSyncedAt: new Date() } })
         .catch(() => {});
+      await recordSourceHealth(sourceKey, "error", message);
+      await trackEvent({
+        userId,
+        name: "engine_sync_failed",
+        sourceKey,
+        props: { error: message.slice(0, 120) },
+      });
       runs.push({
         id: run.id,
         sourceKey,
@@ -180,5 +258,34 @@ export async function syncUserEngine(
     }
   }
 
-  return { ok: true, sources: runs, analyzed: totalAnalyzed };
+  return {
+    ok: true,
+    sources: runs,
+    analyzed: totalAnalyzed,
+    analysisCap: prefs.engineAnalyzePerRun,
+    skippedAnalysisReason,
+  };
+}
+
+async function recordSourceHealth(
+  sourceKey: string,
+  status: "ok" | "error",
+  error: string | null
+): Promise<void> {
+  const codeMatch = error?.match(/\b(4\d\d|5\d\d)\b/);
+  const httpStatus = status === "ok" ? 200 : codeMatch ? Number(codeMatch[1]) : null;
+  try {
+    await prisma.engineSourceHealth.upsert({
+      where: { sourceKey },
+      create: { sourceKey, status, httpStatus, lastError: error?.slice(0, 200) ?? null },
+      update: {
+        status,
+        httpStatus,
+        lastError: error?.slice(0, 200) ?? null,
+        checkedAt: new Date(),
+      },
+    });
+  } catch {
+    // health is advisory; never fail a sync over it
+  }
 }

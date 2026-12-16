@@ -125,10 +125,13 @@ export async function updateEngineConfig(
 
 export async function engineSourcesPayload(userId: string) {
   const configs = await ensureEngineConfigs(userId);
+  const healthRows = await prisma.engineSourceHealth.findMany().catch(() => []);
+  const healthByKey = new Map(healthRows.map((h) => [h.sourceKey, h]));
   const byKey = new Map(configs.map((c) => [c.sourceKey, c]));
   return Promise.all(
     ENGINE_SOURCES.map(async (meta) => {
       const cfg = byKey.get(meta.key);
+      const health = healthByKey.get(meta.key);
       const decrypted = await decryptEngineConfig(cfg?.configEnc ?? null);
       return {
         key: meta.key,
@@ -139,11 +142,20 @@ export async function engineSourcesPayload(userId: string) {
         homepage: meta.homepage,
         needsToken: meta.needsToken,
         tokenLabel: meta.tokenLabel ?? null,
+        defaultEnabled: meta.defaultEnabled,
         enabled: cfg?.enabled ?? false,
         autoAnalyze: cfg?.autoAnalyze ?? true,
         topN: cfg?.topN ?? ENGINE_DEFAULT_TOP_N,
         hasToken: !!decrypted.token,
         lastSyncedAt: cfg?.lastSyncedAt?.toISOString() ?? null,
+        health: health
+          ? {
+              status: health.status,
+              httpStatus: health.httpStatus,
+              lastError: health.lastError,
+              checkedAt: health.checkedAt.toISOString(),
+            }
+          : null,
       };
     })
   );

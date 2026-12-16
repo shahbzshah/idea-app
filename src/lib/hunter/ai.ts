@@ -5,47 +5,7 @@
  */
 
 import { chat, getAiProviderInfo } from "@/lib/ai";
-import type { TrendIdea } from "./trends";
 
-const IDEA_PROMPT = `You are a mobile-app market analyst. Someone spotted this app idea trending
-online and wants a detailed breakdown before deciding whether to build it.
-
-Idea: {title}
-Source: {source}
-Context: {context}
-
-Reply in exactly this JSON shape (no markdown, no extra text):
-{
-  "summary": "2-3 sentences explaining what the idea is",
-  "why_trending": "2-3 sentences on why this is getting attention right now",
-  "target_audience": "who would use this, in one sentence",
-  "key_features": ["must-have feature 1", "must-have feature 2", "must-have feature 3"],
-  "monetization": "one sentence on how this app could make money",
-  "competition_angle": "2-3 sentences on what to look for when scanning the Play Store for existing competition",
-  "suggested_keywords": ["keyword 1", "keyword 2", "keyword 3"]
-}`;
-
-export interface IdeaAnalysis {
-  summary: string;
-  why_trending: string;
-  target_audience: string;
-  key_features: string[];
-  monetization: string;
-  competition_angle: string;
-  suggested_keywords: string[];
-  provider: string;
-  model: string;
-}
-
-/**
- * Grounded scorecard prompt (plan item 8). The LLM receives ONLY the
- * computed evidence packet — never raw metadata to riff on — and must
- * return a JSON scorecard. Numbers it returns are validated in code
- * (see lib/hunter/scorecard): anything not traceable to the packet is
- * demoted to Unknown, and quotes must match packet quotes verbatim.
- * Temperature is kept low (0.1) so the output stays an interpretation,
- * not an invention.
- */
 const SCORECARD_PROMPT = `You are a senior mobile-app market analyst. Interpret ONLY the evidence packet below — do not invent numbers, quotes, or facts that are not in it. If a criterion has no evidence in the packet, score it "Unknown", never 0 and never a guess.
 
 EVIDENCE PACKET (computed from Google Play data, snapshot history, and Hacker News counts):
@@ -136,20 +96,3 @@ function stripJsonFence(text: string): string {
  * Deep-dive AI analysis of a trending idea. Returns the structured
  * analysis shape used by the "Send to Builder" flow.
  */
-export async function analyzeIdea(idea: TrendIdea, userId?: string | null): Promise<IdeaAnalysis> {
-  const prompt = IDEA_PROMPT.replace("{title}", idea.title)
-    .replace("{source}", idea.source)
-    .replace("{context}", (idea.text || "").slice(0, 800));
-
-  const text = await chat(
-    [{ role: "user", content: prompt }],
-    { temperature: 0.4, maxTokens: 4096, userId }
-  );
-  const parsed = JSON.parse(stripJsonFence(text));
-  const info = await getAiProviderInfo(userId);
-  return {
-    ...parsed,
-    provider: info.provider,
-    model: info.model,
-  };
-}

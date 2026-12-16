@@ -14,7 +14,6 @@ type DashboardData = {
     projects: number;
     ideas: number;
     scans: number;
-    intakeJobs: number;
     bookmarks: number;
     aiCallsToday: number;
     tokensToday: number;
@@ -106,14 +105,10 @@ export default function DashboardPage() {
           <MetricChip label="Ideas" value={stats.ideas} hint="Across your projects" />
         </Card>
         <Card>
-          <MetricChip label="Scans run" value={stats.scans} hint={`${stats.bookmarks} bookmarked finds`} />
+          <MetricChip label="Scans run" value={stats.scans} hint="Play Store keyword scans" />
         </Card>
         <Card>
-          <MetricChip
-            label="Intake jobs"
-            value={stats.intakeJobs}
-            hint="Uploads, links and typed ideas"
-          />
+          <MetricChip label="Bookmarked" value={stats.bookmarks} hint="Saved finds for Refine" />
         </Card>
       </div>
 
@@ -146,8 +141,8 @@ export default function DashboardPage() {
         <p className="mt-2 text-xs text-muted-foreground">
           {stats.aiCallsToday} calls, {stats.tokensToday.toLocaleString()} tokens today.
           {quota.byok
-            ? " Calls run on your own provider key (see My AI)."
-            : " Calls run on the shared app key. Add your own under My AI to lift the daily cap."}
+            ? " Calls run on your own provider key (see Settings -> AI)."
+            : " Calls run on the shared app key. Add your own in Settings to lift the daily cap."}
         </p>
       </Card>
 

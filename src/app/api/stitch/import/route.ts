@@ -110,7 +110,7 @@ export async function POST(req: Request) {
       : raw.includes("has no screens yet")
         ? raw
         : code === "AUTH_FAILED"
-          ? "Stitch rejected the API key. Reconnect it under My AI."
+          ? "Stitch rejected the API key. Reconnect it in Settings."
           : code === "NOT_FOUND"
             ? "That Stitch project wasn't found with this key. Make sure the key belongs to the Google account that owns the project."
             : "Import failed. Check the link and try again, or drop the ZIP in the Archive below.";

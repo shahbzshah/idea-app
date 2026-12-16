@@ -6,8 +6,14 @@ import { usePageTitle } from "@/lib/usePageTitle";
 
 type State = "checking" | "ok" | "error" | "missing";
 
-export default function VerifyEmailCard({ token }: { token: string }) {
-  usePageTitle("Verify email");
+export default function VerifyEmailCard({
+  token,
+  changeEmail = false,
+}: {
+  token: string;
+  changeEmail?: boolean;
+}) {
+  usePageTitle(changeEmail ? "Confirm new email" : "Verify email");
   const [state, setState] = useState<State>("checking");
   const [message, setMessage] = useState("");
 
@@ -21,16 +27,23 @@ export default function VerifyEmailCard({ token }: { token: string }) {
     setState("checking");
     (async () => {
       try {
-        const res = await fetch("/api/auth/verify-email", {
+        const res = await fetch(
+          changeEmail ? "/api/me/email/verify" : "/api/auth/verify-email",
+          {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token }),
-        });
+          }
+        );
         const data = await res.json().catch(() => ({}));
         if (cancelled) return;
         if (res.ok) {
           setState("ok");
-          setMessage("Your email address is verified. AI features are now available.");
+          setMessage(
+            changeEmail
+              ? "Your new email address is confirmed. Sign in again with it."
+              : "Your email address is verified. AI features are now available."
+          );
         } else {
           setState("error");
           setMessage(data.error ?? "This verification link is invalid or has expired.");
@@ -45,18 +58,20 @@ export default function VerifyEmailCard({ token }: { token: string }) {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, changeEmail]);
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col justify-center px-4 py-10">
       <div className="card-paper p-6 md:p-8">
-        <p className="label-caps mb-2 text-primary">Email verification</p>
+        <p className="label-caps mb-2 text-primary">
+          {changeEmail ? "Email change" : "Email verification"}
+        </p>
         <h1 className="font-serif text-2xl text-foreground">
           {state === "checking"
-            ? "Verifying your email..."
+            ? changeEmail ? "Confirming your new email..." : "Verifying your email..."
             : state === "ok"
-              ? "Email verified"
-              : "Could not verify email"}
+              ? changeEmail ? "New email confirmed" : "Email verified"
+              : changeEmail ? "Could not confirm new email" : "Could not verify email"}
         </h1>
         {state !== "checking" && (
           <p

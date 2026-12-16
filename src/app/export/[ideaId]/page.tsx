@@ -408,6 +408,8 @@ export default function ExportPage() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shippedAt, setShippedAt] = useState<string | null>(null);
+  const [shipBusy, setShipBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [writtenCount, setWrittenCount] = useState(0);
   const [preview, setPreview] = useState<PackPreview | null>(null);
@@ -452,6 +454,53 @@ export default function ExportPage() {
     );
   }, []);
 
+  // Initialize the target tool from the user's saved preference.
+  useEffect(() => {
+    apiFetch("/api/me/preferences", undefined, { redirectOn401: false })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { preferences?: { exportTool?: string } } | null) => {
+        const saved = d?.preferences?.exportTool;
+        if (saved && EXPORT_TOOLS.some((t) => t.id === saved)) {
+          setSelected(saved as ExportToolId);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  function chooseTool(id: ExportToolId) {
+    setSelected(id);
+    setDone(false);
+    setError(null);
+    void apiFetch("/api/me/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ exportTool: id }),
+    }).catch(() => {});
+  }
+
+  async function toggleShipped() {
+    if (!idea || shipBusy) return;
+    setShipBusy(true);
+    try {
+      const next = !shippedAt;
+      const res = await apiFetch(`/api/projects/${idea.projectId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shipped: next }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        project?: { shippedAt?: string | null };
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error || "Could not update shipped status.");
+      setShippedAt(data.project?.shippedAt ?? (next ? new Date().toISOString() : null));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update shipped status.");
+    } finally {
+      setShipBusy(false);
+    }
+  }
+
   const load = useCallback(async () => {
     try {
       const [ideaRes, docsRes, previewRes] = await Promise.all([
@@ -465,6 +514,14 @@ export default function ExportPage() {
         previewRes.json(),
       ]);
       if (ideaRes.ok) setIdea(ideaData.idea);
+      if (ideaRes.ok && ideaData.idea?.projectId) {
+        apiFetch(`/api/projects/${ideaData.idea.projectId}`, undefined, { redirectOn401: false })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d: { project?: { shippedAt?: string | null } } | null) => {
+            if (d?.project) setShippedAt(d.project.shippedAt ?? null);
+          })
+          .catch(() => {});
+      }
       if (ideaRes.ok && ideaData.idea?.title) {
         // Default repo name for the GitHub push — same slug rule as the zip.
         setGhRepo(
@@ -795,6 +852,22 @@ export default function ExportPage() {
                 </span>{" "}
                 included
               </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void toggleShipped()}
+                  disabled={shipBusy}
+                  className={`btn-secondary min-h-[34px] px-2.5 text-xs ${shippedAt ? "border-score-high/40 text-score-high" : ""}`}
+                >
+                  <span className="material-symbols text-[16px]">{shippedAt ? "task_alt" : "rocket_launch"}</span>
+                  {shipBusy ? "Saving..." : shippedAt ? "Shipped - mark unshipped" : "Mark shipped"}
+                </button>
+                {shippedAt && (
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    Shipped {new Date(shippedAt).toLocaleDateString()}
+                  </span>
+                )}
+              </div>
             </div>
             {preview && (
               <span
@@ -875,11 +948,7 @@ export default function ExportPage() {
                   key={t.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => {
-                    setSelected(t.id);
-                    setDone(false);
-                    setError(null);
-                  }}
+                  onClick={() => chooseTool(t.id)}
                   className={`flex w-full items-center gap-3 px-1 py-3 text-left transition-colors ${
                     active ? "bg-primary/5" : "hover:bg-muted/50"
                   }`}
@@ -1141,8 +1210,8 @@ export default function ExportPage() {
                   <>
                     GitHub isn&apos;t set up yet — add the OAuth App Client
                     ID and Secret in{" "}
-                    <Link href="/settings" className="underline">
-                      Settings
+                    <Link href="/settings?tab=admin-system" className="underline">
+                      Settings → Admin → System vault
                     </Link>{" "}
                     first, then connect here.
                   </>

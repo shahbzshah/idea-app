@@ -7,18 +7,13 @@ import { ONBOARD_EVENT } from "@/lib/shortcuts";
 import { readJson } from "@/lib/api";
 import { forgetLoginNext } from "@/lib/client-state";
 import QuotaIndicator from "@/components/QuotaIndicator";
+import ThemeSwitcher from "@/components/ThemeSwitcher";
 import PipelineStepper, {
   PIPELINE_STEPS,
   STEP_ICONS,
   pipelineStepFromPath,
 } from "@/components/ui/stepper";
 import { SlideOver } from "@/components/ui/modal";
-
-/** Client-side admin check — mirrors the ADMIN_EMAIL default in src/lib/auth.ts.
- *  The Settings page itself stays server-gated; this only decides whether the
- *  gear icon shows. (If ADMIN_EMAIL is ever overridden by env, the gear hides
- *  for that admin — the page stays reachable directly and stays gated.) */
-const OWNER_EMAIL = "megahent8@gmail.com";
 
 /** Bottom-dock pin preference (steps dock stays visible when "1"). */
 const DOCK_PIN_KEY = "ideas-steps-dock-pinned";
@@ -122,7 +117,6 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
       ? sessionStorage.getItem("lastAppPath") || "/"
       : pathname;
   const current = pipelineStepFromPath(effectivePath);
-  const isAdmin = !!email && email.toLowerCase() === OWNER_EMAIL;
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
@@ -459,31 +453,17 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
               <span className="flex-1 whitespace-nowrap">Methodology</span>
             </Link>
             <Link
-              href="/account"
-              aria-current={pathname.startsWith("/account") ? "page" : undefined}
+              href="/settings"
+              aria-current={pathname.startsWith("/settings") ? "page" : undefined}
               className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-                pathname.startsWith("/account")
+                pathname.startsWith("/settings")
                   ? "bg-primary font-semibold text-primary-foreground"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
-              <span aria-hidden className="material-symbols text-[18px] leading-none">smart_toy</span>
-              <span className="flex-1 whitespace-nowrap">My AI</span>
+              <span aria-hidden className="material-symbols text-[18px] leading-none">settings</span>
+              <span className="flex-1 whitespace-nowrap">Settings</span>
             </Link>
-            {isAdmin && (
-              <Link
-                href="/admin"
-                aria-current={pathname.startsWith("/admin") ? "page" : undefined}
-                className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-                  pathname.startsWith("/admin")
-                    ? "bg-primary font-semibold text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                <span aria-hidden className="material-symbols text-[18px] leading-none">admin_panel_settings</span>
-                <span className="flex-1 whitespace-nowrap">Admin</span>
-              </Link>
-            )}
           </nav>
         </div>
         {email && (
@@ -567,6 +547,7 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
               help
             </span>
           </button>
+          <ThemeSwitcher />
           <button
             onClick={toggleTheme}
             aria-label="Toggle theme"
@@ -577,18 +558,6 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
               {dark ? "light_mode" : "dark_mode"}
             </span>
           </button>
-          {isAdmin && (
-            <Link
-              href="/settings"
-              aria-label="Settings"
-              title="Settings"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground"
-            >
-              <span aria-hidden className="material-symbols text-[20px] leading-none">
-                settings
-              </span>
-            </Link>
-          )}
           {/* Identity + sign out live in the left sidebar footer. */}
         </div>
 
@@ -863,16 +832,10 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
                 <span aria-hidden className="material-symbols text-[18px] leading-none">travel_explore</span>
                 Idea Engine
               </Link>
-              <Link href="/account" onClick={() => setDrawerOpen(false)} className="btn-ghost justify-start">
-                <span aria-hidden className="material-symbols text-[18px] leading-none">smart_toy</span>
-                My AI
+              <Link href="/settings" onClick={() => setDrawerOpen(false)} className="btn-ghost justify-start">
+                <span aria-hidden className="material-symbols text-[18px] leading-none">settings</span>
+                Settings
               </Link>
-              {isAdmin && (
-                <Link href="/admin" onClick={() => setDrawerOpen(false)} className="btn-ghost justify-start">
-                  <span aria-hidden className="material-symbols text-[18px] leading-none">admin_panel_settings</span>
-                  Admin
-                </Link>
-              )}
             </div>
           </div>
           <div className="flex flex-col gap-2 border-t border-border pt-4">
@@ -895,14 +858,10 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
               </span>
               {dark ? "Switch to light" : "Switch to dark"}
             </button>
-            {isAdmin && (
-              <Link href="/settings" onClick={() => setDrawerOpen(false)} className="btn-ghost justify-start">
-                <span aria-hidden className="material-symbols text-[18px] leading-none">
-                  settings
-                </span>
-                Settings
-              </Link>
-            )}
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="text-sm text-muted-foreground">Interface theme</span>
+              <ThemeSwitcher />
+            </div>
           </div>
           {email && (
             <div className="border-t border-border pt-4">

@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 /**
  * POST /api/me/ai-config/test — probe an OpenAI-compatible endpoint with
  * GET {baseUrl}/models (no tokens spent). Body values win over the saved
- * config so the My AI form can test before saving; the API key may be
+ * config so the Settings AI form can test before saving; the API key may be
  * omitted when one is already stored.
  */
 export async function POST(req: Request) {

@@ -100,6 +100,43 @@ export async function POST(req: Request) {
   // Keyed by the prompt record + this revision, not by the prompt text:
   // one prompt = one key, each fix set = one revision of it.
   const genKey = generationKeyFor(prompt.id, deviceType, revision);
+  const existingJob = await prisma.stitchGenerationJob.findUnique({
+    where: { projectId_generationKey: { projectId, generationKey: genKey } },
+  });
+  if (existingJob?.status === "completed" && existingJob.batchId) {
+    const existing = await prisma.upload.findMany({
+      where: { projectId, batchId: existingJob.batchId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, filename: true },
+    });
+    if (existing.length > 0) {
+      return NextResponse.json({
+        ok: true,
+        alreadyGenerated: true,
+        stitchProjectId: existingJob.externalProjectId ?? prompt.stitchProjectId,
+        batchId: existingJob.batchId,
+        imported: existing.length,
+        uploads: existing,
+        jobId: existingJob.id,
+        status: existingJob.status,
+      });
+    }
+  }
+  const jobFresh =
+    existingJob &&
+    (existingJob.status === "generating" || existingJob.status === "queued") &&
+    Date.now() - existingJob.heartbeatAt.getTime() < 2 * 60 * 1000;
+  if (jobFresh) {
+    return NextResponse.json(
+      {
+        error: "This prompt is already generating in Stitch. You can leave this page - the job will keep running and can be resumed.",
+        generating: true,
+        jobId: existingJob.id,
+        status: existingJob.status,
+      },
+      { status: 409 }
+    );
+  }
   if (prompt.generationKey === genKey && prompt.generatedAt && prompt.generatedBatchId) {
     const existing = await prisma.upload.findMany({
       where: { projectId, batchId: prompt.generatedBatchId },
@@ -114,20 +151,56 @@ export async function POST(req: Request) {
         batchId: prompt.generatedBatchId,
         imported: existing.length,
         uploads: existing,
+        ...(existingJob ? { jobId: existingJob.id, status: existingJob.status } : {}),
       });
     }
     // Batch was deleted since — fall through and regenerate.
   }
   if (
+    !existingJob &&
     prompt.generationKey === genKey &&
     prompt.generatingAt &&
-    Date.now() - prompt.generatingAt.getTime() < 6 * 60 * 1000
+    Date.now() - prompt.generatingAt.getTime() < 2 * 60 * 1000
   ) {
     return NextResponse.json(
       { error: "This prompt is already generating in Stitch. Wait for it to finish, then check the uploads below.", generating: true },
       { status: 409 }
     );
   }
+
+  // Durable job: retries/resumes reuse the same Stitch project and job row.
+  const resumeProjectId = existingJob?.externalProjectId ?? targetProjectId;
+  const job = existingJob
+    ? await prisma.stitchGenerationJob.update({
+        where: { id: existingJob.id },
+        data: {
+          status: "generating",
+          attempts: { increment: 1 },
+          lastErrorCode: null,
+          lastErrorMessage: null,
+          heartbeatAt: new Date(),
+          finishedAt: null,
+          startedAt: existingJob.startedAt,
+        },
+      })
+    : await prisma.stitchGenerationJob.create({
+        data: {
+          projectId,
+          generationKey: genKey,
+          status: "generating",
+          attempts: 1,
+          externalProjectId: targetProjectId,
+        },
+      });
+  const jobId = job.id;
+  const heartbeat = setInterval(() => {
+    prisma.stitchGenerationJob
+      .update({ where: { id: jobId }, data: { heartbeatAt: new Date() } })
+      .catch(() => {});
+  }, 30_000);
+  const stopHeartbeat = () => clearInterval(heartbeat);
+  const resumeTargetProjectId = job.externalProjectId ?? resumeProjectId;
+
   await prisma.stitchPrompt.update({
     where: { id: prompt.id },
     data: {
@@ -153,12 +226,15 @@ export async function POST(req: Request) {
       deviceType,
       // Apply inside the project this prompt already owns — reconciled above
       // so it is the project that actually holds the current screens.
-      stitchProjectId: targetProjectId,
+      stitchProjectId: resumeTargetProjectId,
       onProjectCreated: async (sid) => {
         await prisma.stitchPrompt.update({
           where: { id: prompt.id },
           data: { stitchProjectId: sid },
         });
+        await prisma.stitchGenerationJob
+          .update({ where: { id: jobId }, data: { externalProjectId: sid } })
+          .catch(() => {});
       },
     });
 
@@ -197,13 +273,50 @@ export async function POST(req: Request) {
       },
     }).catch(() => {});
 
+    await prisma.stitchGenerationJob
+      .update({
+        where: { id: jobId },
+        data: {
+          status: "completed",
+          externalProjectId: stitchProjectId,
+          batchId,
+          heartbeatAt: new Date(),
+          finishedAt: new Date(),
+          lastErrorCode: null,
+          lastErrorMessage: null,
+        },
+      })
+      .catch(() => {});
+    stopHeartbeat();
     await completeAiUsage(
       attemptId,
       estimateTokens(screens.reduce((n, s) => n + s.html.length, 0))
     );
-    return NextResponse.json({ ok: true, stitchProjectId, batchId, imported: created.length, uploads: created });
+    return NextResponse.json({
+      ok: true,
+      stitchProjectId,
+      batchId,
+      imported: created.length,
+      uploads: created,
+      jobId,
+      status: "completed",
+    });
   } catch (err) {
+    stopHeartbeat();
     // Release the claim so the user can retry immediately.
+    const errCode = (err as { code?: string })?.code ?? null;
+    await prisma.stitchGenerationJob
+      .update({
+        where: { id: jobId },
+        data: {
+          status: "failed",
+          heartbeatAt: new Date(),
+          finishedAt: new Date(),
+          lastErrorCode: errCode,
+          lastErrorMessage: (err instanceof Error ? err.message : "Stitch generation failed.").slice(0, 400),
+        },
+      })
+      .catch(() => {});
     await prisma.stitchPrompt
       .update({ where: { id: prompt.id }, data: { generatingAt: null } })
       .catch(() => {});
@@ -221,7 +334,7 @@ export async function POST(req: Request) {
       : raw.includes("STITCH_DOWNLOAD_BLOCKED")
         ? "Stitch generated your screens (they're in your Stitch account) but blocks API-key downloads of the HTML. Download the ZIP in Stitch and drop it in the Artifact Archive below — it imports exactly the same way."
         : code === "AUTH_FAILED"
-        ? "Stitch rejected the API key. Reconnect it under My AI."
+        ? "Stitch rejected the API key. Reconnect it in Settings."
         : code === "RATE_LIMITED"
           ? "Stitch rate limit hit. Wait a minute and try again."
           : "Stitch generation failed. Try again, or use Copy prompt & Open Stitch manually.";

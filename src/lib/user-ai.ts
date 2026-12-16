@@ -36,7 +36,7 @@ export async function hasBYOK(userId: string): Promise<boolean> {
   return row?.provider === "openai" && !!row.apiKeyEnc;
 }
 
-/** Public shape for the My AI page: status only, never the key itself. */
+/** Public shape for the Settings AI page: status only, never the key itself. */
 export async function publicAiConfig(userId: string) {
   const row = await getStoredAiConfig(userId);
   return {

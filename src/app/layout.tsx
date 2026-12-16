@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Instrument_Sans, Spline_Sans_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import HeaderSwitch from "@/components/HeaderSwitch";
 import "./globals.css";
 
-const noFlashScript = `(function(){try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}}catch(e){}})()`;
+const noFlashScript = `(function(){try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark')}if(localStorage.getItem('ui-theme')==='field-notes'){document.documentElement.setAttribute('data-theme','field-notes')}}catch(e){}})()`;
 
 /**
  * Browser-extension noise filter.
@@ -26,17 +26,30 @@ const extNoiseScript = `(function(){window.addEventListener('unhandledrejection'
  * `--font-serif` is a legacy variable name that now points at the same
  * Instrument Sans stack (see globals.css `@theme inline`).
  */
-const sans = Instrument_Sans({
-  weight: ["400", "500", "600", "700"],
-  subsets: ["latin"],
+const sans = localFont({
+  src: [
+    { path: "./fonts/instrument-sans-latin-wght-normal.woff2", weight: "100 900", style: "normal" },
+    { path: "./fonts/instrument-sans-latin-wght-italic.woff2", weight: "100 900", style: "italic" },
+  ],
   variable: "--font-sans",
   display: "swap",
 });
 
-const mono = Spline_Sans_Mono({
-  weight: ["400", "500", "700"],
-  subsets: ["latin"],
+const mono = localFont({
+  src: [
+    { path: "./fonts/spline-sans-mono-latin-wght-normal.woff2", weight: "100 900", style: "normal" },
+    { path: "./fonts/spline-sans-mono-latin-wght-italic.woff2", weight: "100 900", style: "italic" },
+  ],
   variable: "--font-mono",
+  display: "swap",
+});
+
+const editorial = localFont({
+  src: [
+    { path: "./fonts/instrument-serif-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/instrument-serif-latin-400-italic.woff2", weight: "400", style: "italic" },
+  ],
+  variable: "--font-editorial",
   display: "swap",
 });
 
@@ -62,7 +75,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${mono.variable}`}
+      className={`${sans.variable} ${mono.variable} ${editorial.variable}`}
       suppressHydrationWarning
     >
       <head>

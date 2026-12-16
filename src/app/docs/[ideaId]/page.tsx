@@ -1389,7 +1389,7 @@ export default function DocsPage() {
                   ? "All Documents Ready"
                   : genState?.running
                     ? "Generating…"
-                    : `Generate All Documents${
+                    : `Finish pack: generate missing docs${
                         generatedCount > 0
                           ? ` (${applicableDefs.length - generatedCount} left)`
                           : ""

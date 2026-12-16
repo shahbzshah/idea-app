@@ -22,7 +22,6 @@ export async function GET(req: Request) {
     projects,
     ideas,
     scans,
-    intakeJobs,
     bookmarks,
     aiToday,
     tokenAgg,
@@ -33,7 +32,6 @@ export async function GET(req: Request) {
     prisma.project.count({ where: { userId } }),
     prisma.idea.count({ where: { project: { userId } } }),
     prisma.scanJob.count({ where: { userId } }),
-    prisma.intakeJob.count({ where: { userId } }),
     prisma.opportunity.count({
       where: { isBookmarked: true, scanJob: { userId } },
     }),
@@ -71,7 +69,6 @@ export async function GET(req: Request) {
       projects,
       ideas,
       scans,
-      intakeJobs,
       bookmarks,
       aiCallsToday: aiToday,
       tokensToday: (tokenAgg._sum.tokensIn ?? 0) + (tokenAgg._sum.tokensOut ?? 0),

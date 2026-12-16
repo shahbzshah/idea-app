@@ -15,7 +15,6 @@ export default function robots(): MetadataRoute.Robots {
           "/docs/",
           "/refine/",
           "/stitch/",
-          "/intake/",
           "/projects/",
           "/hunter/",
           "/share/",

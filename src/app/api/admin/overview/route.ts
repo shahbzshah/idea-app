@@ -26,7 +26,7 @@ export async function GET(req: Request) {
           name: true,
           isAdmin: true,
           createdAt: true,
-          _count: { select: { projects: true, scanJobs: true, intakeJobs: true } },
+          _count: { select: { projects: true, scanJobs: true } },
           aiConfig: { select: { provider: true, apiKeyEnc: true } },
         },
       }),
@@ -73,8 +73,45 @@ export async function GET(req: Request) {
     },
   });
 
+  const events = await prisma.analyticsEvent.findMany({
+    where: { createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } },
+    select: { name: true, sourceKey: true, props: true },
+  });
+  const funnelMap = new Map<string, number>();
+  const sourceMap = new Map<
+    string,
+    { sourceKey: string; inserted: number; analyzed: number; saved: number; sent: number }
+  >();
+  for (const ev of events) {
+    funnelMap.set(ev.name, (funnelMap.get(ev.name) ?? 0) + 1);
+    if (!ev.sourceKey) continue;
+    const row =
+      sourceMap.get(ev.sourceKey) ??
+      { sourceKey: ev.sourceKey, inserted: 0, analyzed: 0, saved: 0, sent: 0 };
+    let props: Record<string, unknown> = {};
+    try {
+      props = JSON.parse(ev.props ?? "{}") as Record<string, unknown>;
+    } catch {
+      props = {};
+    }
+    if (ev.name === "engine_sync_completed") {
+      row.inserted += Number(props.inserted) || 0;
+      row.analyzed += Number(props.analyzed) || 0;
+    }
+    if (ev.name === "engine_item_saved") row.saved += 1;
+    if (ev.name === "engine_item_sent_to_refine") row.sent += 1;
+    sourceMap.set(ev.sourceKey, row);
+  }
+  const analytics = {
+    funnel: [...funnelMap.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count),
+    bySource: [...sourceMap.values()].sort((a, b) => b.sent - a.sent || b.inserted - a.inserted),
+  };
+
   return NextResponse.json({
     ok: true,
+    analytics,
     totals: {
       users: users.length,
       projects,
@@ -92,7 +129,6 @@ export async function GET(req: Request) {
       createdAt: u.createdAt.toISOString(),
       projects: u._count.projects,
       scans: u._count.scanJobs,
-      intakeJobs: u._count.intakeJobs,
       aiCallsToday: callsByUser.get(u.id) ?? 0,
       byok: u.aiConfig?.provider === "openai" && !!u.aiConfig.apiKeyEnc,
     })),

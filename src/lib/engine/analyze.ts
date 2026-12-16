@@ -90,12 +90,18 @@ export async function analyzeEngineItem(
  * same verified-email + quota gate as every other AI route; failures leave the
  * item unanalyzed for a later run.
  */
-export async function autoAnalyzeTopNew(
+export type AutoAnalyzeOutcome = {
+  analyzed: number;
+  stoppedReason: "unverified" | "quota" | "error" | null;
+};
+
+export async function autoAnalyzeTopNewDetailed(
   userId: string,
   sourceKey: string,
   topN: number
-): Promise<number> {
-  const limit = Math.min(ENGINE_MAX_TOP_N, Math.max(1, Math.round(topN)));
+): Promise<AutoAnalyzeOutcome> {
+  const limit = Math.min(ENGINE_MAX_TOP_N, Math.max(0, Math.round(topN)));
+  if (limit === 0) return { analyzed: 0, stoppedReason: null };
   const items = await prisma.engineItem.findMany({
     where: { userId, sourceKey, status: "new", analysis: null },
     orderBy: [{ signalScore: "desc" }, { publishedAt: "desc" }],
@@ -113,7 +119,12 @@ export async function autoAnalyzeTopNew(
   let analyzed = 0;
   for (const item of items) {
     const gate = await checkAiAccess(userId);
-    if (!gate.ok) break;
+    if (!gate.ok) {
+      return {
+        analyzed,
+        stoppedReason: gate.status === 403 ? "unverified" : "quota",
+      };
+    }
     try {
       const analysis = await analyzeEngineItem(userId, item);
       await prisma.engineItem.update({
@@ -127,8 +138,17 @@ export async function autoAnalyzeTopNew(
       analyzed++;
     } catch (err) {
       console.error(`[engine] auto-analysis failed for ${item.id}:`, err);
-      break;
+      return { analyzed, stoppedReason: "error" };
     }
   }
-  return analyzed;
+  return { analyzed, stoppedReason: null };
+}
+
+/** Back-compat wrapper: number of items analyzed for one source. */
+export async function autoAnalyzeTopNew(
+  userId: string,
+  sourceKey: string,
+  topN: number
+): Promise<number> {
+  return (await autoAnalyzeTopNewDetailed(userId, sourceKey, topN)).analyzed;
 }

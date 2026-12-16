@@ -36,6 +36,12 @@ export async function POST(req: Request) {
   if (!SETTING_DEFS.some((d) => d.key === key)) {
     return NextResponse.json({ error: "Unknown setting." }, { status: 400 });
   }
+  if (process.env.NODE_ENV === "production" && key === "DEV_NO_AUTH_UNTIL") {
+    return NextResponse.json(
+      { error: "The dev login bypass cannot be changed in production." },
+      { status: 403 }
+    );
+  }
   try {
     await setSetting(String(key), String(value ?? ""));
   } catch (err) {

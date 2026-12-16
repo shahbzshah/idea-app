@@ -5,11 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { timeAgo } from "@/lib/hunter/ui";
 import { estimatedRevenue } from "@/lib/hunter/revenueEstimate";
-import { useEscapeClose } from "@/lib/shortcuts";
 import { usePageTitle } from "@/lib/usePageTitle";
-import { useFocusTrap } from "@/lib/useFocusTrap";
 import NewBadge from "@/components/NewBadge";
-import IntakePanel from "@/components/IntakePanel";
 import {
   Button,
   EmptyState,
@@ -30,28 +27,6 @@ import {
  * src/lib/hunter/watchlist-keywords.ts.
  */
 const WATCHLIST_KEYWORDS_FALLBACK = 12;
-
-/** TrendIdea list shape — GET /api/hunter/ideas selects only these fields;
- *  full `text` and cached AI `analysis` are fetched per-idea via the analyze
- *  endpoint, not read from the list response. */
-type TrendIdea = {
-  id: string;
-  title: string;
-  source: string;
-  hotness: number;
-  url: string | null;
-  createdAt: string;
-};
-
-type IdeaAnalysis = {
-  summary: string;
-  why_trending: string;
-  target_audience: string;
-  key_features: string[];
-  monetization: string;
-  competition_angle: string;
-  suggested_keywords: string[];
-};
 
 type ScanJob = {
   id: string;
@@ -141,8 +116,8 @@ function WatchlistFailureChip() {
       <span className="material-symbols text-[18px]" aria-hidden="true">
         warning
       </span>
-      <span>Last automatic scan failed — check Settings → Cron Public Key.</span>
-      <Link href="/settings" className="font-medium underline underline-offset-2">
+      <span>Last automatic scan failed — check Cron Public Key in Settings → Admin → System vault.</span>
+      <Link href="/settings?tab=admin-system" className="font-medium underline underline-offset-2">
         Open Settings
       </Link>
     </div>
@@ -380,50 +355,6 @@ function OpportunityCard({
   );
 }
 
-/** Colored source badge for radar rows. */
-function sourceBadge(source: string): { label: string; cls: string } {
-  const s = source.toLowerCase();
-  if (s.includes("hacker"))
-    return {
-      label: "HN",
-      cls: "border-score-medium/30 bg-score-medium/10 text-score-medium",
-    };
-  if (s.includes("reddit"))
-    return { label: "REDDIT", cls: "border-primary/30 bg-primary/10 text-primary" };
-  if (s.includes("product"))
-    return { label: "PH", cls: "border-score-low/30 bg-score-low/10 text-score-low" };
-  return {
-    label: source.replace(/[^a-z]/gi, "").slice(0, 3).toUpperCase() || "WEB",
-    cls: "border-border bg-muted text-muted-foreground",
-  };
-}
-
-/** Section heading inside the bottom sheet (mono caps + rust icon). */
-function SheetSection({
-  icon,
-  label,
-  right,
-  children,
-}: {
-  icon: string;
-  label: string;
-  right?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <h4 className="label-caps mb-1.5 flex items-center justify-between text-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="material-symbols text-[14px] text-primary">{icon}</span>
-          {label}
-        </span>
-        {right}
-      </h4>
-      {children}
-    </div>
-  );
-}
-
 /** Compact top app bar (mobile, <lg). Desktop uses the global AppHeader. */
 export default function HunterPage() {
   const router = useRouter();
@@ -439,7 +370,6 @@ export default function HunterPage() {
   // One responsive tree, so one ref per anchor is enough.
   const scanRef = useRef<HTMLElement | null>(null);
   const listRef = useRef<HTMLElement | null>(null);
-  const radarRef = useRef<HTMLElement | null>(null);
 
   function scrollToScan() {
     scanRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -457,16 +387,8 @@ export default function HunterPage() {
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
   const [page, setPage] = useState(1);
 
-  // Ideas
-  const [ideas, setIdeas] = useState<TrendIdea[]>([]);
-  const [ideasLoading, setIdeasLoading] = useState(true);
-  const [ideasFailed, setIdeasFailed] = useState(false);
-  // Init to a constant so SSR and the first client render match; the real
-  // viewport value is set on mount (hydration-safe).
-  const [radarOpen, setRadarOpen] = useState(true);
-  useEffect(() => {
-    setRadarOpen(window.innerWidth >= 1024);
-  }, []);
+    // "How this works" modal - auto-opens once on first visit after login.
+  const [howOpen, setHowOpen] = useState(false);
   useEffect(() => {
     try {
       if (!localStorage.getItem("ideasapp_first_visit_seen")) {
@@ -477,13 +399,6 @@ export default function HunterPage() {
       /* storage blocked — never auto-open */
     }
   }, []);
-  const [showAllIdeas, setShowAllIdeas] = useState(false);
-  // "How this works" modal — auto-opens once on first visit after login.
-  const [howOpen, setHowOpen] = useState(false);
-  const [selected, setSelected] = useState<TrendIdea | null>(null);
-  const [analysis, setAnalysis] = useState<IdeaAnalysis | null>(null);
-  const [analyzing, setAnalyzing] = useState(false);
-  const [sending, setSending] = useState(false);
 
   // Watchlist status (M20 chip, D2 keyword count) — the status endpoint is
   // created by another worker; render nothing until it answers.
@@ -498,19 +413,6 @@ export default function HunterPage() {
   const [kwDraft, setKwDraft] = useState<string[] | null>(null);
   const [newKeyword, setNewKeyword] = useState("");
   const [savingKeywords, setSavingKeywords] = useState(false);
-
-  // Close the idea analysis sheet on Escape (the global ShortcutProvider
-  // turns the keypress into the tt:escape cascade).
-  useEscapeClose(() => setSelected(null));
-
-  // The analysis sheet markup exists twice (desktop rail + mobile bottom
-  // sheet). Only the rendered instance becomes the focus-trap container.
-  // `offsetParent` is null inside fixed overlays, so test for a real box.
-  const sheetRef = useRef<HTMLElement | null>(null);
-  const setSheetRef = useCallback((el: HTMLElement | null) => {
-    if (el && el.getClientRects().length > 0) sheetRef.current = el;
-  }, []);
-  useFocusTrap(!!selected, sheetRef, () => setSelected(null));
 
   // Bottom nav
   const [activeTab, setActiveTab] = useState("hunter");
@@ -565,22 +467,6 @@ export default function HunterPage() {
     [page, search, bookmarkedOnly, keywordFilter]
   );
 
-  const loadIdeas = useCallback(async (fresh = false) => {
-    setIdeasLoading(true);
-    try {
-      const res = await fetch(`/api/hunter/ideas${fresh ? "?fresh=1" : ""}`);
-      if (!res.ok) throw new Error(`ideas fetch failed: ${res.status}`);
-      const data = await res.json();
-      setIdeas(data.ideas ?? []);
-      setIdeasFailed(false);
-    } catch {
-      setIdeas([]);
-      setIdeasFailed(true);
-    } finally {
-      setIdeasLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     (async () => {
       try {
@@ -593,7 +479,6 @@ export default function HunterPage() {
         setAuthChecked(true);
         loadScans();
         loadOpps(1, "", false);
-        loadIdeas();
         // Watchlist status: defensive — the endpoint is built by another
         // worker and may not exist yet (404) or be unreachable.
         try {
@@ -833,52 +718,6 @@ export default function HunterPage() {
     showToast(`Exported ${sortedOpps.length} opportunities as CSV.`);
   }
 
-  async function analyzeIdea(idea: TrendIdea) {
-    setSelected(idea);
-    setAnalysis(null);
-    setAnalyzing(true);
-    try {
-      const res = await fetch("/api/hunter/ideas/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: idea.id }),
-      });
-      const data = await res.json();
-      if (data.analysis) {
-        setAnalysis(data.analysis);
-      }
-    } finally {
-      setAnalyzing(false);
-    }
-  }
-
-  async function sendToBuilder() {
-    if (!selected) return;
-    setSending(true);
-    try {
-      const res = await fetch("/api/hunter/ideas/send-to-builder", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: selected.id }),
-      });
-      const data = await res.json();
-      if (data.refineUrl) {
-        showToast("Sent to Step 2: Refine");
-        router.push(data.refineUrl);
-      }
-    } finally {
-      setSending(false);
-    }
-  }
-
-  /** Keyword pill in the sheet: fill input, close sheet, scroll up, scan. */
-  async function scanFromPill(k: string) {
-    setSelected(null);
-    setKeyword(k);
-    scrollToScan();
-    await runScan(undefined, k);
-  }
-
   const sortedOpps = [...opps].sort((a, b) =>
     sortDir === "desc" ? b.score - a.score : a.score - b.score
   );
@@ -888,20 +727,9 @@ export default function HunterPage() {
   const pick = showPick ? sortedOpps[0] : null;
   const listOpps = showPick ? sortedOpps.slice(1) : sortedOpps;
   const pickTier = pick ? tierStyle(pick.score) : null;
-  const visibleIdeas = showAllIdeas ? ideas : ideas.slice(0, 6);
-
   // Pagination range for the footer line.
   const rangeStart = oppMeta.total === 0 ? 0 : (oppMeta.page - 1) * 20 + 1;
   const rangeEnd = Math.min(oppMeta.page * 20, oppMeta.total);
-
-  // Split the audience string into two boxes for the 2-col grid.
-  const audienceHalves: [string, string] = (() => {
-    if (!analysis?.target_audience) return ["", ""];
-    const parts = analysis.target_audience.split(/(?<=\.)\s+/).filter(Boolean);
-    if (parts.length < 2) return [analysis.target_audience, ""];
-    const mid = Math.ceil(parts.length / 2);
-    return [parts.slice(0, mid).join(" "), parts.slice(mid).join(" ")];
-  })();
 
   function scrollToList() {
     listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -930,14 +758,10 @@ export default function HunterPage() {
     },
     {
       id: "radar",
-      label: "Radar",
-      icon: "explore",
+      label: "Engine",
+      icon: "travel_explore",
       action: () => {
-        setRadarOpen(true);
-        setTimeout(
-          () => radarRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-          60
-        );
+        router.push("/engine");
       },
     },
     {
@@ -966,7 +790,7 @@ export default function HunterPage() {
       <div className="mx-auto w-full max-w-[1580px] flex-1 px-4 pb-28 pt-6 md:px-6 lg:pb-0">
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:gap-8">
           {/* LEFT: main content */}
-          <div className="flex min-w-0 flex-col gap-6 xl:col-span-8">
+          <div className="flex min-w-0 flex-col gap-6 xl:col-span-12">
             {/* 1. Page title */}
             <header className="flex flex-col gap-1 border-b border-border pb-5">
               <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl md:text-5xl">
@@ -1103,8 +927,17 @@ export default function HunterPage() {
               </aside>
             </div>
 
-            {/* 4. Intake front door: upload / link / typed idea. */}
-            <IntakePanel />
+            {/* 4. Add your own idea/link lives in Idea Engine now. */}
+            <section className="card-paper flex flex-wrap items-center justify-between gap-3 p-4">
+              <div>
+                <h2 className="font-serif text-lg font-medium text-foreground">Have your own link or idea?</h2>
+                <p className="text-sm text-muted-foreground">Add it directly in Idea Engine with the other discovery sources.</p>
+              </div>
+              <Link href="/engine" className="btn-primary inline-flex min-h-[40px] items-center gap-1.5">
+                Open Idea Engine
+                <span aria-hidden className="material-symbols text-[18px] leading-none">arrow_forward</span>
+              </Link>
+            </section>
 
             {/* 5. Watchlist keywords editor */}
             <section
@@ -1667,131 +1500,6 @@ export default function HunterPage() {
             </section>
           </div>
 
-          {/* RIGHT: Idea Radar rail (stacks below the content on phones). */}
-          <div className="xl:col-span-4">
-            <div className="flex flex-col gap-4 xl:sticky xl:top-20">
-              <section
-                ref={radarRef}
-                aria-label="Idea Radar"
-                className="card-paper scroll-mt-24 p-4"
-              >
-                <div className="flex items-center justify-between border-b border-border pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-primary" aria-hidden />
-                    <h3 className="font-serif text-base font-bold text-foreground">
-                      Idea Radar
-                    </h3>
-                    <span className="rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] text-primary">
-                      Live
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={async () => {
-                        await loadIdeas(true);
-                        showToast("Radar refreshed.");
-                      }}
-                      title="Refresh radar stream"
-                      aria-label="Refresh radar stream"
-                      className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    >
-                      <span className="material-symbols text-[18px]" aria-hidden>
-                        refresh
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => setRadarOpen(!radarOpen)}
-                      title={radarOpen ? "Collapse card" : "Expand card"}
-                      aria-label={radarOpen ? "Collapse card" : "Expand card"}
-                      aria-expanded={radarOpen}
-                      className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    >
-                      <span className="material-symbols text-[18px]" aria-hidden>
-                        {radarOpen ? "expand_less" : "expand_more"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {radarOpen &&
-                  (ideasLoading ? (
-                    <LoadingState label="Loading trending ideas…" />
-                  ) : ideasFailed ? (
-                    <LoadError
-                      onRetry={loadIdeas}
-                      message="Couldn't load trending ideas — check your connection."
-                    />
-                  ) : ideas.length === 0 ? (
-                    <EmptyState
-                      icon="radar"
-                      title="No ideas right now"
-                      description="Try refreshing the radar stream."
-                    />
-                  ) : (
-                    <>
-                      <p className="my-2.5 text-[11px] leading-normal text-muted-foreground">
-                        Realtime community discussions signaling unmet user demand. Click
-                        any item to inspect analysis.
-                      </p>
-                      <div className="divide-y divide-border">
-                        {visibleIdeas.map((idea) => {
-                          const badge = sourceBadge(idea.source);
-                          return (
-                            <button
-                              key={idea.id}
-                              onClick={() => analyzeIdea(idea)}
-                              className="group -mx-2 w-[calc(100%+1rem)] cursor-pointer rounded px-2 py-2.5 text-left transition-colors hover:bg-muted/50"
-                            >
-                              <div className="mb-1 flex items-center justify-between gap-1">
-                                <span
-                                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${badge.cls}`}
-                                >
-                                  {badge.label}
-                                </span>
-                                <div className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
-                                  <span className="font-semibold text-primary">
-                                    {idea.hotness} pts
-                                  </span>
-                                </div>
-                              </div>
-                              <h4
-                                className={`line-clamp-2 font-serif text-[15px] font-medium leading-snug transition-colors group-hover:text-primary ${
-                                  selected?.id === idea.id
-                                    ? "text-primary"
-                                    : "text-foreground"
-                                }`}
-                              >
-                                {idea.title}
-                              </h4>
-                              <div className="mt-1 font-mono text-[10px] text-muted-foreground">
-                                {timeAgo(idea.createdAt)}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {ideas.length > 6 && (
-                        <div className="mt-2 border-t border-border pt-3 text-center">
-                          <button
-                            onClick={() => setShowAllIdeas(!showAllIdeas)}
-                            className="mx-auto flex min-h-[44px] items-center justify-center gap-1 text-xs font-semibold text-primary transition-colors hover:text-primary-hover"
-                          >
-                            <span>
-                              {showAllIdeas
-                                ? "Show less"
-                                : `Show all ${ideas.length} ideas`}
-                            </span>
-                            <span className="material-symbols text-[16px]" aria-hidden>
-                              {showAllIdeas ? "expand_less" : "expand_more"}
-                            </span>
-                          </button>
-                        </div>
-                      )}
-                    </>
-                  ))}
-              </section>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -1833,182 +1541,6 @@ export default function HunterPage() {
           );
         })}
       </nav>
-
-      {/* Idea analysis — right drawer on desktop, bottom sheet on phones. */}
-      {selected && (
-        <div className="fixed inset-0 z-[70]" role="presentation">
-          <div
-            className="absolute inset-0 bg-foreground/40"
-            onClick={() => setSelected(null)}
-          />
-          <aside
-            ref={setSheetRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Idea analysis: ${selected.title}`}
-            tabIndex={-1}
-            className="drawer-shadow absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-xl border border-border bg-card-elevated lg:inset-y-0 lg:left-auto lg:right-0 lg:max-h-none lg:h-full lg:w-[480px] lg:rounded-none lg:border-y-0 lg:border-r-0"
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  {(() => {
-                    const badge = sourceBadge(selected.source);
-                    return (
-                      <span
-                        className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold ${badge.cls}`}
-                      >
-                        {badge.label}
-                      </span>
-                    );
-                  })()}
-                  <span className="font-mono text-xs font-semibold text-primary">
-                    {selected.hotness} hotness pts
-                  </span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    {timeAgo(selected.createdAt)}
-                  </span>
-                </div>
-                <h2 className="font-serif text-lg font-bold leading-snug tracking-tight text-foreground">
-                  {selected.title}
-                </h2>
-              </div>
-              <button
-                onClick={() => setSelected(null)}
-                title="Close analysis"
-                aria-label="Close analysis"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <span className="material-symbols text-[20px]" aria-hidden>
-                  close
-                </span>
-              </button>
-            </div>
-
-            <div className="flex-1 space-y-5 overflow-y-auto p-4 text-xs text-muted-foreground sm:p-5">
-              {analyzing ? (
-                <p
-                  role="status"
-                  className="flex items-center gap-2 text-sm text-muted-foreground"
-                >
-                  <Spinner className="h-4 w-4" /> Analyzing this idea…
-                </p>
-              ) : analysis ? (
-                <>
-                  <SheetSection icon="description" label="Summary">
-                    <p className="rounded-md border border-border bg-muted p-3 font-sans leading-relaxed">
-                      {analysis.summary}
-                    </p>
-                  </SheetSection>
-
-                  <SheetSection icon="trending_up" label="Why Trending">
-                    <p className="font-sans leading-relaxed">{analysis.why_trending}</p>
-                  </SheetSection>
-
-                  <SheetSection icon="group" label="Target Audience">
-                    <div className="grid grid-cols-1 gap-2 font-sans sm:grid-cols-2">
-                      {audienceHalves[0] && (
-                        <div className="rounded-md border border-border bg-card p-2.5">
-                          <p className="text-[11px] leading-relaxed">
-                            {audienceHalves[0]}
-                          </p>
-                        </div>
-                      )}
-                      {audienceHalves[1] && (
-                        <div className="rounded-md border border-border bg-card p-2.5">
-                          <p className="text-[11px] leading-relaxed">
-                            {audienceHalves[1]}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </SheetSection>
-
-                  <SheetSection icon="check_circle" label="Key Features">
-                    <ul className="space-y-1.5 pl-1 font-sans">
-                      {analysis.key_features?.map((f, i) => (
-                        <li key={i} className="flex items-start gap-2">
-                          <span
-                            aria-hidden
-                            className="material-symbols mt-0.5 shrink-0 text-[14px] text-primary"
-                          >
-                            check
-                          </span>
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </SheetSection>
-
-                  <SheetSection icon="payments" label="Monetization Ideas">
-                    <div className="rounded-md border border-score-medium/30 bg-score-medium/10 p-3 font-sans">
-                      <p className="leading-relaxed text-foreground">
-                        {analysis.monetization}
-                      </p>
-                    </div>
-                  </SheetSection>
-
-                  <SheetSection icon="swords" label="Competition Angle">
-                    <p className="font-sans leading-relaxed">
-                      {analysis.competition_angle}
-                    </p>
-                  </SheetSection>
-
-                  {analysis.suggested_keywords?.length > 0 && (
-                    <SheetSection
-                      icon="sell"
-                      label="Suggested Keywords"
-                      right={
-                        <span className="font-mono text-[10px] font-normal normal-case tracking-normal text-muted-foreground">
-                          Tap to scan
-                        </span>
-                      }
-                    >
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {analysis.suggested_keywords.map((k) => (
-                          <button
-                            key={k}
-                            onClick={() => scanFromPill(k)}
-                            disabled={scanning}
-                            className="flex min-h-[44px] items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 font-mono text-[11px] text-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-50"
-                          >
-                            <span>&quot;{k}&quot;</span>
-                            <span
-                              className="material-symbols text-[12px] text-primary"
-                              aria-hidden
-                            >
-                              search
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </SheetSection>
-                  )}
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No analysis for this idea yet.
-                </p>
-              )}
-            </div>
-
-            {analysis && (
-              <div className="pb-safe border-t border-border bg-card-elevated p-4">
-                <button
-                  onClick={sendToBuilder}
-                  disabled={sending}
-                  className="btn-primary min-h-[48px] w-full font-semibold"
-                >
-                  <span>{sending ? "Sending…" : "Send to Step 2: Refine"}</span>
-                  <span className="material-symbols text-[18px]" aria-hidden>
-                    arrow_forward
-                  </span>
-                </button>
-              </div>
-            )}
-          </aside>
-        </div>
-      )}
 
       <Modal open={howOpen} onClose={() => setHowOpen(false)} title="How this works">
         <ol className="flex flex-col gap-5">

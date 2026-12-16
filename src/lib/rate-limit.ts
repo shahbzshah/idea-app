@@ -38,10 +38,8 @@ const AI_RATE_LIMITED = [
   "/api/ideas",
   "/api/refine",
   "/api/hunter/scans",
-  "/api/hunter/ideas/analyze",
   "/api/stitch-review",
   "/api/stitch-prompt",
-  "/api/intake",
   "/api/stitch/generate",
   "/api/stitch/import",
   "/api/uploads",
@@ -56,6 +54,12 @@ const AUTH_PATHS = [
   "/api/auth/change-password",
   "/api/auth/verify-email",
   "/api/auth/verify-email/send",
+  "/api/auth/logout-all",
+  "/api/me",
+  "/api/me/email/change",
+  "/api/me/email/verify",
+  "/api/me/export",
+  "/api/admin/test-email",
 ];
 
 export function rateLimitRuleForPath(pathname: string): RateLimitRule | null {
