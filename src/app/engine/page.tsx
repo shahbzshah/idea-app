@@ -415,7 +415,7 @@ export default function EnginePage() {
                       onChange={(e) => void patchSource(s.key, { enabled: e.target.checked })}
                       aria-label={`Enable ${s.label}`}
                     />
-                    on
+                    {s.enabled ? "on" : "off"}
                   </label>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{s.description}</p>

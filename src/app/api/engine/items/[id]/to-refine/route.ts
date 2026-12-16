@@ -56,7 +56,7 @@ export async function POST(
   const title = (source.idea || source.summary || item.title || "Engine idea")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 160);
+    .slice(0, 240);
   const pitchParts = [
     item.summary,
     source.problem ? `Problem: ${source.problem}` : null,
@@ -64,11 +64,24 @@ export async function POST(
     `Source: ${item.sourceKey} — ${item.url}`,
   ].filter(Boolean);
   const pitch = (pitchParts.join("\n\n") || item.title).slice(0, 4000);
-  const features = [
-    source.wedge,
-    ...(Array.isArray(source.tags) ? source.tags : []),
-    ...tags,
-  ]
+  // Prefer concrete capability clauses from the AI idea text ("...by adding X,
+  // Y, and Z") over keyword tags, which read poorly as MVP features.
+  const ideaText = typeof source.idea === "string" ? source.idea : "";
+  const capabilityMatch = ideaText.match(
+    /\b(?:by\s+)?(?:adding|adds|including|includes)\s+([^.;]+)/i
+  );
+  const capabilityParts = capabilityMatch
+    ? capabilityMatch[1]
+        .split(/,|\band\b/i)
+        .map((s) => s.trim().replace(/^(?:and|a|an|the)\s+/i, "").trim())
+        .filter((s) => s.length >= 3)
+        .slice(0, 6)
+    : [];
+  const featureSource =
+    capabilityParts.length >= 2
+      ? capabilityParts
+      : [source.wedge, ...(Array.isArray(source.tags) ? source.tags : []), ...tags];
+  const features = featureSource
     .filter((f): f is string => typeof f === "string" && f.trim().length > 0)
     .map((f) => f.trim().slice(0, 140))
     .filter((f, i, arr) => arr.indexOf(f) === i)
