@@ -1,13 +1,13 @@
 /**
  * AI adapter — OpenAI-compatible chat completions. Default provider is
- * MegahAI (https://megahai.onrender.com/v1, unified app-wide key in Settings;
+ * MegahAI (https://api.megahent.cv/v1, unified app-wide key in Settings;
  * model defaults to "auto" and can be set to e.g. "auto:code"); a signed-in
  * user with their own OpenAI-compatible config (Settings AI page) uses their own
  * endpoint/key/model instead. Resolution is per call via opts.userId.
  */
 
 const MEGAHAI_BASE_URL =
-  process.env.MEGAHAI_BASE_URL || "https://megahai.onrender.com/v1";
+  process.env.MEGAHAI_BASE_URL || "https://api.megahent.cv/v1";
 const DEFAULT_MEGAHAI_MODEL = "auto";
 
 export type ResolvedAi = {
