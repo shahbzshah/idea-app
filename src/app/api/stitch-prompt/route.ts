@@ -11,6 +11,16 @@ import {
 import { pickPalette } from "@/lib/palettes";
 import { pickPaletteEngine, describePaletteEngine } from "@/lib/palette-engine";
 import { parseTechDecisions, techDecisionsBlock } from "@/lib/decisions";
+import {
+  describeDesignTheme,
+  parseDesignThemeSnapshot,
+  themePromptBlock,
+} from "@/lib/design-themes";
+import {
+  chooseDesignTheme,
+  isDesignPilotEnabled,
+  recordThemeEvent,
+} from "@/lib/design-selection";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -114,6 +124,7 @@ export async function GET(req: Request) {
       })
     : null;
   const palette = picked?.palette ?? null;
+  const themeSnapshot = parseDesignThemeSnapshot(prompt?.designThemeSnapshot);
   // The Design page's platform switch needs the project's current
   // platform, stack lock and locked decisions to flip them together.
   return NextResponse.json({
@@ -121,6 +132,10 @@ export async function GET(req: Request) {
     features,
     idea,
     palette,
+    designTheme: themeSnapshot?.theme ?? null,
+    designCandidates: themeSnapshot?.candidates ?? [],
+    designDirectionReason: prompt?.designDirectionReason ?? null,
+    designDirectionSource: prompt?.designDirectionSource ?? null,
     // Provenance for the Design page: which catalogue anchor the palette was
     // derived from, its score, and the full token set.
     paletteAnchor: picked?.anchor ?? null,
@@ -145,6 +160,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const projectId = String(body?.projectId ?? "").trim();
+    const shuffleTheme = body?.shuffleTheme === true;
     if (!projectId) {
       return NextResponse.json(
         { error: "projectId is required." },
@@ -174,9 +190,37 @@ export async function POST(req: Request) {
     const monetization = (approvedIdea.monetization ?? "").trim();
     const opportunityScore = extractOpportunityScore(approvedIdea.pitch);
 
-    // Colour: derived from the curated catalogue anchor that matches the app
-    // type, then varied deterministically per project. The prompt carries all
-    // sixteen roles, so the generator no longer invents on-primary/muted/border.
+    // Colour: the Hallmark pilot uses sample-derived material themes chosen by
+    // a random deal + AI + per-user memory (stable per project). Legacy mode
+    // keeps the deterministic catalogue palette engine unchanged.
+    const designPilot = await isDesignPilotEnabled();
+    const existingPrompt = designPilot
+      ? await prisma.stitchPrompt.findUnique({
+          where: { projectId },
+          select: {
+            designThemeId: true,
+            designThemeSnapshot: true,
+            designDirectionReason: true,
+            designDirectionSource: true,
+          },
+        })
+      : null;
+    const designSelection = designPilot
+      ? await chooseDesignTheme({
+          userId: auth.user.id,
+          projectId,
+          idea: {
+            title: approvedIdea.title,
+            pitch: approvedIdea.pitch,
+            targetAudience: approvedIdea.targetAudience,
+            features,
+            platform: project.platform,
+          },
+          shuffle: shuffleTheme,
+          existingPrompt,
+        })
+      : null;
+
     const picked = pickPaletteEngine({
       projectId,
       title: approvedIdea.title,
@@ -184,7 +228,12 @@ export async function POST(req: Request) {
       features,
     });
     const palette = picked.palette;
-    const paletteText = describePaletteEngine(picked);
+    const paletteText = designSelection
+      ? describeDesignTheme(designSelection.theme)
+      : describePaletteEngine(picked);
+    const designThemeBlock = designSelection
+      ? `\n\n${themePromptBlock(designSelection.theme)}\n`
+      : "";
 
     // User stories define the flows — and flows are what need screens.
     // Without them, designs ship without sign-up, login, or edit screens.
@@ -263,12 +312,13 @@ ${requiredScreensBlock}
 Design direction: ${project.preferences || "none specified — choose a clean, modern direction that fits the app type and audience"}
 
 COLOUR PALETTE — use EXACTLY this palette. Do not substitute and do not invent another one — the background must be the exact colour below:
-${paletteText}
+${paletteText}${designThemeBlock}
 
 Requirements:
 - "screens": ${requiredScreens.length > 0 ? "7-10" : "5-7"} concrete screen names for this app (e.g. "Dashboard", "Settings"). Cover ALL features above across these screens.${requiredScreens.length > 0 ? " The \"screens\" array MUST include every REQUIRED SCREEN listed above." : ""}
 - "colorScheme": MUST be exactly: "${paletteText}".
 - "style": visual style direction (e.g. "minimal, clean, card-based layout with generous whitespace").
+${designSelection ? '- Follow the DESIGN THEME material, layout, chart, component, and quality-floor guidance above. Do not invent a different theme or add generic AI-design tells.\n' : ''}
 - ${componentsHint}
 ${platformRequirement}- "promptText": the full Stitch prompt as ONE detailed paragraph (120-250 words) that weaves together the app type, all screens, the color scheme, style, components, and platform. It must be ready to paste directly into Stitch and produce a consistent, beautiful multi-screen design. The paragraph MUST name the target audience, the monetisation model, and EVERY feature in the list above — do not drop any feature, including security/privacy features. It MUST name the colour palette by name and hex codes from the COLOUR PALETTE above. When an opportunity score is given above, the paragraph MUST state it.${requiredScreens.length > 0 ? " The paragraph MUST name every REQUIRED SCREEN." : ""}
 
@@ -395,9 +445,22 @@ Respond with JSON:
     }
     // Colour: the palette hexes must survive into the prompt — if the AI
     // dropped them, append the full palette so Stitch gets exact colours.
-    if (!lower.includes(palette.background.toLowerCase())) {
+    const requiredBg = designSelection ? designSelection.theme.tokens.bg : palette.background;
+    const themeNameMissing =
+      !!designSelection && !lower.includes(designSelection.theme.name.toLowerCase());
+    const themeHexMissing =
+      !!designSelection &&
+      [
+        designSelection.theme.tokens.bg,
+        designSelection.theme.tokens.primary,
+        designSelection.theme.tokens.secondary,
+        designSelection.theme.tokens.accent,
+      ].some((hex) => !lower.includes(hex.toLowerCase()));
+    if (themeNameMissing || themeHexMissing || !lower.includes(requiredBg.toLowerCase())) {
       additions.push(
-        `Colour palette: ${paletteText}. Use exactly these colours; no grey or slate.`
+        designSelection
+          ? `Design theme: ${paletteText}. Use exactly this theme, its material rules, and these colours.`
+          : `Colour palette: ${paletteText}. Use exactly these colours; no grey or slate.`
       );
     }
     if (additions.length > 0) {
@@ -416,6 +479,10 @@ Respond with JSON:
         style: String(data.style ?? ""),
         components: JSON.stringify(asStringArr(data.components)),
         platform: String(data.platform ?? ""),
+        designThemeId: designSelection?.theme.id ?? null,
+        designThemeSnapshot: designSelection ? JSON.stringify(designSelection.snapshot) : null,
+        designDirectionReason: designSelection?.reason ?? null,
+        designDirectionSource: designSelection?.source ?? null,
       },
       update: {
         promptText,
@@ -425,10 +492,37 @@ Respond with JSON:
         style: String(data.style ?? ""),
         components: JSON.stringify(asStringArr(data.components)),
         platform: String(data.platform ?? ""),
+        designThemeId: designSelection?.theme.id ?? null,
+        designThemeSnapshot: designSelection ? JSON.stringify(designSelection.snapshot) : null,
+        designDirectionReason: designSelection?.reason ?? null,
+        designDirectionSource: designSelection?.source ?? null,
       },
     });
 
-    return NextResponse.json({ prompt });
+    if (designSelection && !designSelection.reused) {
+      if (shuffleTheme) {
+        await recordThemeEvent({
+          userId: auth.user.id,
+          projectId,
+          themeId: designSelection.theme.id,
+          type: "shuffled",
+        });
+      }
+      await recordThemeEvent({
+        userId: auth.user.id,
+        projectId,
+        themeId: designSelection.theme.id,
+        type: "used",
+      });
+    }
+
+    return NextResponse.json({
+      prompt,
+      designTheme: designSelection?.theme ?? null,
+      designCandidates: designSelection?.candidates ?? [],
+      designDirectionReason: designSelection?.reason ?? null,
+      designDirectionSource: designSelection?.source ?? null,
+    });
   } catch (err) {
     if (err instanceof AIConfigError) {
       return NextResponse.json({ error: err.message }, { status: 502 });

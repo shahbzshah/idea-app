@@ -140,6 +140,13 @@ export const SETTING_DEFS = [
     env: "GITHUB_OAUTH_SECRET",
   },
   {
+    key: "DESIGN_PILOT_MODE",
+    label: "Stitch Design Pilot Mode (pilot | legacy)",
+    hint: "Set to pilot to enable the sample-derived themes, random + AI + memory theme selection, Hallmark-style prompt guardrails, and Design Lint. Leave empty or legacy for the existing palette engine.",
+    secret: false,
+    env: "DESIGN_PILOT_MODE",
+  },
+  {
     key: "DEV_NO_AUTH_UNTIL",
     label: "Dev login bypass until (optional)",
     hint: "Local development only — ignored in production. While this names a future time (ISO date, e.g. 2026-11-28T05:00:00Z), login is off and every visitor uses the app as the owner. Settings, GitHub and share links still need a real login. Empty means normal login.",

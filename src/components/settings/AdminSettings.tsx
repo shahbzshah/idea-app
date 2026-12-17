@@ -319,6 +319,7 @@ const SETTING_GROUPS: { id: string; label: string; keys: string[] }[] = [
   { id: "github", label: "GitHub", keys: ["GITHUB_OAUTH_CLIENT_ID", "GITHUB_OAUTH_SECRET"] },
   { id: "cron", label: "Cron", keys: ["CRON_PUBLIC_KEY"] },
   { id: "stitch", label: "Stitch", keys: ["STITCH_API_KEY"] },
+  { id: "design", label: "Design pilot", keys: ["DESIGN_PILOT_MODE"] },
 ];
 
 function SystemVaultPanel() {

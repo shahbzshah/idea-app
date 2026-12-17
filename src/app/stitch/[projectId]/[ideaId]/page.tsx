@@ -9,6 +9,8 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import type { Palette } from "@/lib/palettes";
+import type { DesignTheme, DesignThemeCandidate } from "@/lib/design-themes";
+import type { DesignLintReport } from "@/lib/design-lint";
 import { parseTechDecisions } from "@/lib/decisions";
 import { inlineCss } from "@/lib/preview-html";
 import {
@@ -202,6 +204,17 @@ export default function StitchPromptPage() {
   // src/lib/palettes.ts) — deterministic per project, shown in the
   // "From Refine" card and baked into the prompt with exact hexes.
   const [palette, setPalette] = useState<Palette | null>(null);
+  // Pilot design direction (sample-derived material theme, chosen by random
+  // deal + AI + user memory). Null when the pilot flag is off/legacy prompt.
+  const [designTheme, setDesignTheme] = useState<DesignTheme | null>(null);
+  const [designCandidates, setDesignCandidates] = useState<DesignThemeCandidate[]>([]);
+  const [designReason, setDesignReason] = useState<string | null>(null);
+  const [designSource, setDesignSource] = useState<string | null>(null);
+  const [themeFeedback, setThemeFeedback] = useState<"liked" | "disliked" | null>(null);
+  const [themeShuffling, setThemeShuffling] = useState(false);
+  const [lintReport, setLintReport] = useState<DesignLintReport | null>(null);
+  const [lintLoading, setLintLoading] = useState(false);
+  const [lintBatchId, setLintBatchId] = useState<string | null>(null);
   // Platform switch: "mobile" | "web" | null (AI decides). Flipping it
   // swaps the stack lock + the two platform-determined decisions together.
   const [platform, setPlatform] = useState<AppPlatform | null>(null);
@@ -296,6 +309,25 @@ export default function StitchPromptPage() {
     }
   }, [projectId]);
 
+  const loadLint = useCallback(async () => {
+    setLintLoading(true);
+    try {
+      const res = await apiFetch(`/api/design/lint?projectId=${projectId}`, undefined, { redirectOn401: false });
+      if (res.ok) {
+        const data = (await res.json().catch(() => ({}))) as {
+          report?: DesignLintReport;
+          batchId?: string | null;
+        };
+        setLintReport(data.report ?? null);
+        setLintBatchId(data.batchId ?? null);
+      }
+    } catch {
+      /* lint is advisory */
+    } finally {
+      setLintLoading(false);
+    }
+  }, [projectId]);
+
   const load = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/stitch-prompt?projectId=${projectId}`);
@@ -305,6 +337,10 @@ export default function StitchPromptPage() {
       setFeatures(Array.isArray(data.features) ? data.features : []);
       setIdea(data.idea ?? null);
       setPalette(data.palette ?? null);
+      setDesignTheme(data.designTheme ?? null);
+      setDesignCandidates(Array.isArray(data.designCandidates) ? data.designCandidates : []);
+      setDesignReason(data.designDirectionReason ?? null);
+      setDesignSource(data.designDirectionSource ?? null);
       setPlatform(
         data.platform === "mobile" || data.platform === "web"
           ? data.platform
@@ -320,12 +356,20 @@ export default function StitchPromptPage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ projectId }),
           });
-          const genData = await readJson<{ prompt: StitchPrompt; error?: string }>(
-            gen,
-            "Generation timed out — try again."
-          );
+          const genData = await readJson<{
+            prompt: StitchPrompt;
+            error?: string;
+            designTheme?: DesignTheme | null;
+            designCandidates?: DesignThemeCandidate[];
+            designDirectionReason?: string | null;
+            designDirectionSource?: string | null;
+          }>(gen, "Generation timed out — try again.");
           if (!gen.ok) throw new Error(genData.error || "Generation failed.");
           setPrompt(genData.prompt);
+          setDesignTheme(genData.designTheme ?? null);
+          setDesignCandidates(Array.isArray(genData.designCandidates) ? genData.designCandidates : []);
+          setDesignReason(genData.designDirectionReason ?? null);
+          setDesignSource(genData.designDirectionSource ?? null);
         } catch (err) {
           setError(err instanceof Error ? err.message : "Something went wrong.");
         } finally {
@@ -338,6 +382,10 @@ export default function StitchPromptPage() {
       setLoading(false);
     }
   }, [projectId]);
+
+  useEffect(() => {
+    void loadLint();
+  }, [loadLint, uploads.length]);
 
   useEffect(() => {
     load();
@@ -354,25 +402,56 @@ export default function StitchPromptPage() {
       });
   }, [load, loadUploads, projectId]);
 
-  async function generate() {
+  async function generate(shuffleTheme = false) {
     setGenerating(true);
+    setThemeShuffling(shuffleTheme);
     setError(null);
     try {
       const res = await apiFetch("/api/stitch-prompt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId }),
+        body: JSON.stringify({ projectId, ...(shuffleTheme ? { shuffleTheme: true } : {}) }),
       });
-      const data = await readJson<{ prompt: StitchPrompt; error?: string }>(
-        res,
-        "Generation timed out — try again."
-      );
+      const data = await readJson<{
+        prompt: StitchPrompt;
+        error?: string;
+        designTheme?: DesignTheme | null;
+        designCandidates?: DesignThemeCandidate[];
+        designDirectionReason?: string | null;
+        designDirectionSource?: string | null;
+      }>(res, "Generation timed out — try again.");
       if (!res.ok) throw new Error(data.error || "Generation failed.");
       setPrompt(data.prompt);
+      setDesignTheme(data.designTheme ?? null);
+      setDesignCandidates(Array.isArray(data.designCandidates) ? data.designCandidates : []);
+      setDesignReason(data.designDirectionReason ?? null);
+      setDesignSource(data.designDirectionSource ?? null);
+      if (shuffleTheme) {
+        setThemeFeedback(null);
+        toast("Design theme shuffled — prompt regenerated.", "success");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setGenerating(false);
+      setThemeShuffling(false);
+    }
+  }
+
+  async function submitThemeFeedback(feedback: "liked" | "disliked") {
+    if (!designTheme) return;
+    setThemeFeedback(feedback);
+    try {
+      const res = await apiFetch("/api/design-theme/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, themeId: designTheme.id, feedback }),
+      });
+      if (!res.ok) throw new Error("Could not save theme feedback.");
+      toast(feedback === "liked" ? "Theme remembered as liked." : "Theme remembered as disliked.", "success");
+    } catch {
+      setThemeFeedback(null);
+      toast("Could not save theme feedback.", "error");
     }
   }
 
@@ -1140,7 +1219,7 @@ export default function StitchPromptPage() {
             <p className="mb-6 text-muted-foreground">
               The prompt couldn&apos;t be generated.
             </p>
-            <button onClick={generate} className="btn-primary">
+            <button onClick={() => void generate()} className="btn-primary">
               <span className="material-symbols text-[20px]">refresh</span>
               Try again
             </button>
@@ -1191,7 +1270,77 @@ export default function StitchPromptPage() {
                 </div>
               }
             >
-              {palette && (
+              {designTheme ? (
+                <div className="mb-3 rounded-md border border-border bg-background p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="label-caps text-[10px] text-primary">Design direction</p>
+                      <p className="font-serif text-lg font-medium text-foreground">
+                        {designTheme.name}{" "}
+                        <span className="font-mono text-xs font-normal text-muted-foreground">({designTheme.mode})</span>
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{designTheme.tagline}</p>
+                    </div>
+                    <span className="flex items-center gap-1" aria-label="Theme colors">
+                      {[
+                        designTheme.tokens.bg,
+                        designTheme.tokens.surface,
+                        designTheme.tokens.primary,
+                        designTheme.tokens.secondary,
+                        designTheme.tokens.accent,
+                      ].map((hex) => (
+                        <span
+                          key={hex}
+                          title={hex}
+                          className="inline-block h-5 w-5 rounded-full border border-border"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </span>
+                  </div>
+                  {designReason && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Why this direction: <span className="text-foreground">{designReason}</span>
+                    </p>
+                  )}
+                  {designCandidates.length > 0 && (
+                    <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                      Random deal: {designCandidates.map((c) => c.name).join(" · ")}
+                      {designSource === "random-fallback" ? " · AI unavailable, random pick kept" : ""}
+                    </p>
+                  )}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void generate(true)}
+                      disabled={generating}
+                      className="btn-secondary min-h-[34px] px-2.5 text-xs"
+                      title="Deal new random candidate themes and let AI choose again"
+                    >
+                      <span className="material-symbols text-[16px]">casino</span>
+                      {themeShuffling ? "Shuffling theme..." : "Shuffle theme"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void submitThemeFeedback("liked")}
+                      aria-pressed={themeFeedback === "liked"}
+                      className={`btn-ghost min-h-[34px] px-2.5 text-xs ${themeFeedback === "liked" ? "text-score-high" : ""}`}
+                    >
+                      <span className="material-symbols text-[16px]">thumb_up</span>
+                      Like theme
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void submitThemeFeedback("disliked")}
+                      aria-pressed={themeFeedback === "disliked"}
+                      className={`btn-ghost min-h-[34px] px-2.5 text-xs ${themeFeedback === "disliked" ? "text-score-low" : ""}`}
+                    >
+                      <span className="material-symbols text-[16px]">thumb_down</span>
+                      Dislike theme
+                    </button>
+                  </div>
+                </div>
+              ) : palette && (
                 <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <span className="flex items-center gap-1">
                     {[palette.background, palette.surface, palette.primary, palette.secondary, palette.accent].map((hex) => (
@@ -1272,7 +1421,7 @@ export default function StitchPromptPage() {
                   {syncingStitch ? "Syncing…" : "Sync from Stitch"}
                 </button>
                 <button
-                  onClick={generate}
+                  onClick={() => void generate()}
                   disabled={generating}
                   className="btn-ghost min-h-[44px] w-full justify-center sm:w-auto"
                 >
@@ -1673,6 +1822,95 @@ export default function StitchPromptPage() {
             </div>
 
             <div className="space-y-4 self-start lg:col-span-5 lg:sticky lg:top-24">
+            {/* Design Lint — deterministic, local checks on the latest Stitch HTML batch */}
+            <Card>
+              <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+                <h2 className="label-caps inline-flex items-center gap-2 text-foreground">
+                  <span className="material-symbols text-[18px] text-primary">fact_check</span>
+                  Design Lint
+                </h2>
+                {lintReport && lintReport.files > 0 && (
+                  <span
+                    className={`pill border text-xs ${
+                      lintReport.counts.floor > 0
+                        ? "border-score-low/40 bg-score-low/10 text-score-low"
+                        : lintReport.counts.reflex > 0
+                          ? "border-score-medium/40 bg-score-medium/10 text-score-medium"
+                          : "border-score-high/40 bg-score-high/10 text-score-high"
+                    }`}
+                    title="Deterministic score: 100 minus weighted lint findings"
+                  >
+                    {lintReport.score}/100
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Local checks on the latest imported Stitch screens: contrast, labels, focus, motion, and AI-design tells. Advisory only.
+                {lintBatchId ? <span className="ml-1 font-mono text-[10px]">Batch {lintBatchId.slice(-8)}</span> : null}
+              </p>
+              {lintLoading ? (
+                <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                  <Spinner className="h-4 w-4" /> Checking design files...
+                </p>
+              ) : uploads.length === 0 ? (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Generate or import Stitch screens to run Design Lint.
+                </p>
+              ) : !lintReport || lintReport.files === 0 ? (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  No HTML screens with stored content to lint yet.
+                </p>
+              ) : lintReport.findings.length === 0 ? (
+                <p className="mt-3 rounded-md border border-score-high/30 bg-score-high/10 px-3 py-2 text-sm text-score-high">
+                  No lint findings across {lintReport.files} screen{lintReport.files === 1 ? "" : "s"}.
+                </p>
+              ) : (
+                <>
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                    <span className="rounded border border-score-low/30 bg-score-low/10 px-2 py-0.5 text-score-low">
+                      {lintReport.counts.floor} floor
+                    </span>
+                    <span className="rounded border border-score-medium/30 bg-score-medium/10 px-2 py-0.5 text-score-medium">
+                      {lintReport.counts.reflex} reflex
+                    </span>
+                    <span className="rounded border border-border bg-muted px-2 py-0.5 text-muted-foreground">
+                      {lintReport.counts.finish} finish
+                    </span>
+                  </div>
+                  <ul className="mt-3 max-h-[340px] space-y-2 overflow-y-auto pr-1">
+                    {lintReport.findings.slice(0, 12).map((f, i) => (
+                      <li key={i} className="rounded-md border border-border bg-background px-3 py-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase ${
+                              f.severity === "floor"
+                                ? "border-score-low/30 bg-score-low/10 text-score-low"
+                                : f.severity === "reflex"
+                                  ? "border-score-medium/30 bg-score-medium/10 text-score-medium"
+                                  : "border-border bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {f.severity}
+                          </span>
+                          <span className="font-mono text-[10px] text-muted-foreground">{f.ruleId}</span>
+                          <span className="ml-auto truncate font-mono text-[10px] text-muted-foreground">
+                            {f.file}{f.line ? `:${f.line}` : ""}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-foreground">{f.message}</p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">{f.suggestion}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  {lintReport.findings.length > 12 && (
+                    <p className="mt-2 font-mono text-[10px] text-muted-foreground">
+                      + {lintReport.findings.length - 12} more finding{lintReport.findings.length - 12 === 1 ? "" : "s"}
+                    </p>
+                  )}
+                </>
+              )}
+            </Card>
+
             {/* Feature coverage — advisory checklist against the current version */}
             <Card>
               <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
