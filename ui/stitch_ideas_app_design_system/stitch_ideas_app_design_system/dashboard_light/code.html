@@ -1,0 +1,291 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Ideas App</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F5F4EF',
+        'light-panel': '#FFFFFF',
+        'light-inset': '#ECEAE3',
+        'light-hairline': '#DFDDD4',
+        'light-input-border': '#75777F',
+        'light-ink': '#16171D',
+        'light-muted': '#55565F',
+        'light-primary': '#16171D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-hover': '#2A2C35',
+        'light-volt-text': '#4E6E00',
+        'light-volt-fill': '#B9E64A',
+        'light-on-volt-fill': '#16171D',
+        'light-success': '#0B7A57',
+        'light-warning': '#B4540B',
+        'light-danger': '#B42318',
+        'light-focus-ring': '#16171D',
+        'dark-canvas': '#101117',
+        'dark-panel': '#181921',
+        'dark-elevated': '#22232C',
+        'dark-hairline': '#2D2F3A',
+        'dark-input-border': '#8A8B93',
+        'dark-ink': '#ECECF0',
+        'dark-muted': '#A3A5B0',
+        'dark-primary': '#F2F2F5',
+        'dark-on-primary': '#16171D',
+        'dark-primary-hover': '#DCDCE2',
+        'dark-volt': '#C8F169',
+        'dark-volt-fill': '#9EE939',
+        'dark-on-volt-fill': '#1F3700',
+        'dark-success': '#5FE0B8',
+        'dark-warning': '#FFB067',
+        'dark-danger': '#FF9E97',
+        'dark-focus-ring': '#C8F169',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'base': '4px',
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '20px',
+        'gutter-xl': '24px',
+        'section-sm': '32px',
+        'section-lg': '40px',
+      },
+      fontFamily: {
+        'display': ['"Instrument Serif"', 'sans-serif'],
+        'headline': ['"Instrument Serif"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.015em', fontWeight: '400' }],
+        'display-sm': ['40px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-sm-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '21px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '25px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'mono-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '500' }],
+        'mono-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.015em', fontWeight: '500' }],
+        'mono-md': ['24px', { lineHeight: '28px', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'mono-xs': ['11px', { lineHeight: '16px', letterSpacing: '0.06em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-canvas text-light-ink font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside class="w-[240px] shrink-0 min-h-[1024px] bg-light-panel border-r border-light-hairline flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <div class="h-14 px-5 flex items-center justify-between border-b border-light-hairline">
+          <a href="#" class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-sm bg-light-ink flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M12 4A8 8 0 0 1 20 12" stroke="#B9E64A" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M12 7A5 5 0 0 1 17 12" stroke="#B9E64A" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M12 10A2 2 0 0 1 14 12" stroke="#B9E64A" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M5 19L19 5" stroke="#B9E64A" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <span class="font-body text-title-md font-semibold">Ideas App</span>
+          </a>
+          <button type="button" aria-label="Collapse sidebar" class="text-light-muted hover:text-light-ink"><span class="material-symbols-outlined text-[18px]">dock_to_right</span></button>
+        </div>
+
+        <div class="px-3 py-4 border-b border-light-hairline">
+          <div class="px-2 mb-2 font-mono text-mono-xs uppercase text-light-muted">PIPELINE</div>
+          <nav aria-label="Pipeline stages" class="flex flex-col gap-0.5">
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm hover:bg-light-inset"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-light-muted">01</span><span class="font-body text-label-md">Hunter</span></span><span class="material-symbols-outlined text-[16px] text-light-success">check</span></a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm hover:bg-light-inset"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-light-muted">02</span><span class="font-body text-label-md">Refine</span></span><span class="material-symbols-outlined text-[16px] text-light-success">check</span></a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-light-muted hover:bg-light-inset"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs">03</span><span class="font-body text-label-md">Design</span></span><span class="material-symbols-outlined text-[16px]">lock</span></a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-light-muted hover:bg-light-inset"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs">04</span><span class="font-body text-label-md">Docs</span></span><span class="material-symbols-outlined text-[16px]">lock</span></a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-light-muted hover:bg-light-inset"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs">05</span><span class="font-body text-label-md">Export</span></span><span class="material-symbols-outlined text-[16px]">lock</span></a>
+          </nav>
+        </div>
+
+        <nav aria-label="Primary" class="px-3 py-4 flex flex-col gap-0.5">
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted hover:bg-light-inset"><span class="material-symbols-outlined text-[20px]">radar</span><span class="font-body text-label-md">Hunter</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm bg-light-inset border-l-2 border-l-light-volt-text font-semibold text-light-ink"><span class="material-symbols-outlined text-[20px]">grid_view</span><span class="font-body text-label-md">Dashboard</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted hover:bg-light-inset"><span class="material-symbols-outlined text-[20px]">lightbulb</span><span class="font-body text-label-md">Idea Engine</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted hover:bg-light-inset"><span class="material-symbols-outlined text-[20px]">history</span><span class="font-body text-label-md">History</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted hover:bg-light-inset"><span class="material-symbols-outlined text-[20px]">menu_book</span><span class="font-body text-label-md">Methodology</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted hover:bg-light-inset"><span class="material-symbols-outlined text-[20px]">bookmark</span><span class="font-body text-label-md">Watchlist</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted hover:bg-light-inset"><span class="material-symbols-outlined text-[20px]">tune</span><span class="font-body text-label-md">My AI</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted hover:bg-light-inset"><span class="material-symbols-outlined text-[20px]">admin_panel_settings</span><span class="font-body text-label-md">Admin</span></a>
+        </nav>
+      </div>
+      <div class="p-4 border-t border-light-hairline flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-body text-label-sm truncate">mara@fieldnotes.app</div>
+          <div class="font-mono text-mono-xs text-light-muted">PRO WORKSPACE</div>
+        </div>
+        <button type="button" aria-label="Sign out" class="p-1.5 rounded-sm text-light-muted hover:text-light-ink"><span class="material-symbols-outlined text-[18px]">logout</span></button>
+      </div>
+    </aside>
+
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="sticky top-0 z-20 h-14 bg-light-canvas border-b border-light-hairline px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2 text-light-muted">
+          <span class="font-body text-label-md">Field Notes</span>
+          <span>/</span>
+          <span class="font-body text-label-md text-light-ink font-medium">Dashboard</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded-sm bg-light-panel border border-light-hairline">
+            <span class="w-2 h-2 rounded-full bg-light-volt-fill"></span>
+            <span class="font-mono text-mono-xs tabular-nums">14/50</span>
+          </div>
+          <button type="button" aria-label="Toggle theme" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-muted hover:bg-light-inset"><span class="material-symbols-outlined text-[18px]">dark_mode</span></button>
+          <button type="button" aria-label="Settings" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-muted hover:bg-light-inset"><span class="material-symbols-outlined text-[18px]">settings</span></button>
+        </div>
+      </header>
+
+      <main class="max-w-[1440px] w-full mx-auto px-6 py-8 flex flex-col gap-6">
+        <section class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span class="font-mono text-mono-xs uppercase text-light-muted block">WORKSPACE OVERVIEW</span>
+            <h1 class="font-headline text-display-lg text-light-ink">Dashboard</h1>
+            <p class="font-body text-body-md text-light-muted">Active projects, recent Play Store scans, and daily AI quota.</p>
+          </div>
+          <button type="button" class="h-10 px-4 rounded-sm bg-light-primary text-light-on-primary font-body text-label-lg">New scan</button>
+        </section>
+
+        <!-- Compact Stat Ledger -->
+        <section class="rounded bg-light-panel border border-light-hairline grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-light-hairline">
+          <div class="px-5 py-4 flex flex-col gap-1">
+            <span class="font-body text-label-sm text-light-muted">Projects</span>
+            <span class="font-mono text-mono-md text-light-ink tabular-nums">7</span>
+            <span class="font-body text-label-sm text-light-muted">3 ready to export</span>
+          </div>
+          <div class="px-5 py-4 flex flex-col gap-1">
+            <span class="font-body text-label-sm text-light-muted">Ideas</span>
+            <span class="font-mono text-mono-md text-light-ink tabular-nums">29</span>
+            <span class="font-body text-label-sm text-light-muted">12 scored 65+</span>
+          </div>
+          <div class="px-5 py-4 flex flex-col gap-1">
+            <span class="font-body text-label-sm text-light-muted">Scans run</span>
+            <span class="font-mono text-mono-md text-light-ink tabular-nums">38</span>
+            <span class="font-body text-label-sm text-light-muted">Last run 2h ago</span>
+          </div>
+          <div class="px-5 py-4 flex flex-col gap-1">
+            <span class="font-body text-label-sm text-light-muted">Intake jobs</span>
+            <span class="font-mono text-mono-md text-light-ink tabular-nums">4</span>
+            <span class="font-body text-label-sm text-light-muted">All processed</span>
+          </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Recent Projects List (8 cols) -->
+          <section class="lg:col-span-8 rounded bg-light-panel border border-light-hairline overflow-hidden">
+            <div class="px-5 py-4 border-b border-light-hairline flex items-center justify-between">
+              <h2 class="font-body text-title-md">Recent projects</h2>
+              <span class="font-mono text-mono-xs text-light-muted">7 TOTAL</span>
+            </div>
+            <div class="divide-y divide-light-hairline">
+              <a href="#" class="px-5 py-4 flex items-center justify-between gap-4 hover:bg-light-inset transition-colors duration-state-change">
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-body text-body-md font-medium text-light-ink">Habit Ledger — Offline</span>
+                  <span class="font-mono text-mono-xs text-light-muted">4 ideas · updated 12m ago</span>
+                </div>
+                <div class="flex items-center gap-4">
+                  <span class="font-mono text-mono-xs px-2 py-0.5 rounded-sm bg-light-panel border border-light-hairline text-light-success">EXPORT READY</span>
+                  <span class="material-symbols-outlined text-[18px] text-light-muted">chevron_right</span>
+                </div>
+              </a>
+              <a href="#" class="px-5 py-4 flex items-center justify-between gap-4 hover:bg-light-inset transition-colors duration-state-change">
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-body text-body-md font-medium text-light-ink">Invoice Snap — Solo</span>
+                  <span class="font-mono text-mono-xs text-light-muted">6 ideas · updated 3h ago</span>
+                </div>
+                <div class="flex items-center gap-4">
+                  <span class="font-mono text-mono-xs px-2 py-0.5 rounded-sm bg-light-inset border border-light-hairline text-light-ink">STAGE 04 DOCS</span>
+                  <span class="material-symbols-outlined text-[18px] text-light-muted">chevron_right</span>
+                </div>
+              </a>
+              <a href="#" class="px-5 py-4 flex items-center justify-between gap-4 hover:bg-light-inset transition-colors duration-state-change">
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-body text-body-md font-medium text-light-ink">Pantry Stock Offline</span>
+                  <span class="font-mono text-mono-xs text-light-muted">3 ideas · updated 1d ago</span>
+                </div>
+                <div class="flex items-center gap-4">
+                  <span class="font-mono text-mono-xs px-2 py-0.5 rounded-sm bg-light-inset border border-light-hairline text-light-muted">STAGE 02 REFINE</span>
+                  <span class="material-symbols-outlined text-[18px] text-light-muted">chevron_right</span>
+                </div>
+              </a>
+            </div>
+          </section>
+
+          <!-- AI Usage Today + Recent Scans (4 cols) -->
+          <div class="lg:col-span-4 flex flex-col gap-6">
+            <section class="rounded bg-light-panel border border-light-hairline p-5 flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <h2 class="font-body text-title-md">AI usage today</h2>
+                <span class="inline-flex items-center gap-1.5 font-mono text-mono-xs text-light-volt-text">
+                  <span class="w-2 h-2 rounded-full bg-light-volt-fill"></span>
+                  Own AI key
+                </span>
+              </div>
+              <div class="flex items-baseline justify-between">
+                <span class="font-mono text-mono-md tabular-nums">14 / 50</span>
+                <span class="font-mono text-mono-xs text-light-muted">REQUESTS</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-light-inset overflow-hidden">
+                <div class="h-full w-[28%] bg-light-volt-fill rounded-full"></div>
+              </div>
+              <p class="font-body text-label-sm text-light-muted">Resets daily at 00:00 EAT.</p>
+            </section>
+
+            <section class="rounded bg-light-panel border border-light-hairline p-5 flex flex-col gap-3">
+              <h2 class="font-body text-title-md">Recent scans</h2>
+              <div class="flex flex-wrap gap-2">
+                <span class="px-2.5 py-1 rounded-sm bg-light-inset border border-light-hairline font-body text-label-md">offline inventory · 2h ago</span>
+                <span class="px-2.5 py-1 rounded-sm bg-light-inset border border-light-hairline font-body text-label-md">minimalist habit · 5h ago</span>
+                <span class="px-2.5 py-1 rounded-sm bg-light-inset border border-light-hairline font-body text-label-md">receipt ocr · 1d ago</span>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

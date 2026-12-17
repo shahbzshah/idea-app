@@ -68,6 +68,8 @@
   --radius: 0.5rem;
   --shadow-card: 0 1px 2px rgba(26, 27, 34, 0.06), 0 4px 12px rgba(26, 27, 34, 0.04);
   --shadow-drawer: -4px 0 24px -4px rgba(26, 27, 34, 0.14), -2px 0 8px -2px rgba(26, 27, 34, 0.08);
+  /* Heading slot follows the active UI theme. */
+  --font-heading: var(--font-sans);
 }
 
 .dark {
@@ -105,6 +107,78 @@
   --shadow-drawer: -4px 0 24px -4px rgba(0, 0, 0, 0.45);
 }
 
+/* Field Notes / Signal Desk (Stitch export): warm chalk paper and ink in
+   light, charcoal slate in dark, flat cards with 1px hairlines and
+   Instrument Serif headings. Overrides the Smoke & Volt defaults above. */
+html[data-theme="field-notes"] {
+  color-scheme: light;
+  --background: #f5f4ef;
+  --foreground: #16171d;
+  --card: #ffffff;
+  --card-foreground: #16171d;
+  --card-elevated: #ffffff;
+  --popover: #ffffff;
+  --popover-foreground: #16171d;
+  --primary: #16171d;
+  --primary-hover: #2a2c35;
+  --primary-foreground: #ffffff;
+  --secondary: #eceae3;
+  --secondary-foreground: #16171d;
+  --muted: #eceae3;
+  --muted-foreground: #55565f;
+  --accent: #eceae3;
+  --accent-foreground: #16171d;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: #dfddd4;
+  --input: #75777f;
+  --ring: #16171d;
+  --score-high: #0b7a57;
+  --score-medium: #b4540b;
+  --score-low: #b42318;
+  --radius: 0.5rem;
+  --shadow-card: none;
+  --shadow-drawer: -4px 0 24px -4px rgba(22, 23, 29, 0.12), -2px 0 8px -2px rgba(22, 23, 29, 0.06);
+  --font-heading: var(--font-editorial);
+}
+
+html[data-theme="field-notes"].dark {
+  color-scheme: dark;
+  --background: #101117;
+  --foreground: #ececf0;
+  --card: #181921;
+  --card-foreground: #ececf0;
+  --card-elevated: #22232c;
+  --popover: #22232c;
+  --popover-foreground: #ececf0;
+  --primary: #f2f2f5;
+  --primary-hover: #dcdce2;
+  --primary-foreground: #16171d;
+  --secondary: #22232c;
+  --secondary-foreground: #ececf0;
+  --muted: #22232c;
+  --muted-foreground: #a3a5b0;
+  --accent: #22232c;
+  --accent-foreground: #ececf0;
+  --destructive: #ff9e97;
+  --destructive-foreground: #690005;
+  --border: #2d2f3a;
+  --input: #8a8b93;
+  --ring: #c8f169;
+  --score-high: #5fe0b8;
+  --score-medium: #ffb067;
+  --score-low: #ff9e97;
+  --radius: 0.5rem;
+  --shadow-card: none;
+  --shadow-drawer: -4px 0 24px -4px rgba(0, 0, 0, 0.45);
+  --font-heading: var(--font-editorial);
+}
+
+html[data-theme="field-notes"] .font-serif {
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -132,9 +206,10 @@
   --color-score-low: var(--score-low);
 
   --font-sans: var(--font-sans);
-  /* One family: the heading slot renders the same Instrument Sans stack.
-     Kept under the `font-serif` utility so existing markup does not churn. */
-  --font-serif: var(--font-sans);
+  /* Heading slot follows --font-heading: Instrument Sans by default,
+     Instrument Serif under Field Notes. Kept under `font-serif` so existing
+     markup does not churn. */
+  --font-serif: var(--font-heading);
   --font-mono: var(--font-mono);
 
   --radius-sm: 0.25rem;

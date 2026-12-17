@@ -1,0 +1,337 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Opportunity Hunter (Dark) — Ideas App</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F5F4EF',
+        'light-panel': '#FFFFFF',
+        'light-inset': '#ECEAE3',
+        'light-hairline': '#DFDDD4',
+        'light-input-border': '#75777F',
+        'light-ink': '#16171D',
+        'light-muted': '#55565F',
+        'light-primary': '#16171D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-hover': '#2A2C35',
+        'light-volt-text': '#4E6E00',
+        'light-volt-fill': '#B9E64A',
+        'light-on-volt-fill': '#16171D',
+        'light-success': '#0B7A57',
+        'light-warning': '#B4540B',
+        'light-danger': '#B42318',
+        'light-focus-ring': '#16171D',
+        'dark-canvas': '#101117',
+        'dark-panel': '#181921',
+        'dark-elevated': '#22232C',
+        'dark-hairline': '#2D2F3A',
+        'dark-input-border': '#8A8B93',
+        'dark-ink': '#ECECF0',
+        'dark-muted': '#A3A5B0',
+        'dark-primary': '#F2F2F5',
+        'dark-on-primary': '#16171D',
+        'dark-primary-hover': '#DCDCE2',
+        'dark-volt': '#C8F169',
+        'dark-volt-fill': '#9EE939',
+        'dark-on-volt-fill': '#1F3700',
+        'dark-success': '#5FE0B8',
+        'dark-warning': '#FFB067',
+        'dark-danger': '#FF9E97',
+        'dark-focus-ring': '#C8F169',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'base': '4px',
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '20px',
+        'gutter-xl': '24px',
+        'section-sm': '32px',
+        'section-lg': '40px',
+      },
+      fontFamily: {
+        'display': ['"Instrument Serif"', 'sans-serif'],
+        'headline': ['"Instrument Serif"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.015em', fontWeight: '400' }],
+        'display-sm': ['40px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-sm-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '21px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '25px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'mono-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '500' }],
+        'mono-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.015em', fontWeight: '500' }],
+        'mono-md': ['24px', { lineHeight: '28px', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'mono-xs': ['11px', { lineHeight: '16px', letterSpacing: '0.06em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-dark-canvas text-dark-ink font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside class="w-[240px] shrink-0 min-h-[1024px] bg-dark-panel border-r border-dark-hairline flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <div class="h-14 px-5 flex items-center justify-between border-b border-dark-hairline">
+          <a href="#" class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-sm bg-dark-elevated border border-dark-hairline flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M12 4A8 8 0 0 1 20 12" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M12 7A5 5 0 0 1 17 12" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M12 10A2 2 0 0 1 14 12" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M5 19L19 5" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <span class="font-body text-title-md text-dark-ink font-semibold">Ideas App</span>
+          </a>
+          <button type="button" aria-label="Collapse sidebar" class="text-dark-muted hover:text-dark-ink"><span class="material-symbols-outlined text-[18px]">dock_to_right</span></button>
+        </div>
+
+        <div class="px-3 py-4 border-b border-dark-hairline">
+          <div class="px-2 mb-2 font-mono text-mono-xs uppercase text-dark-muted">PIPELINE</div>
+          <nav aria-label="Pipeline stages" class="flex flex-col gap-0.5">
+            <a href="#" aria-current="step" class="flex items-center justify-between px-2.5 py-2 rounded-sm bg-dark-elevated border-l-2 border-l-dark-volt text-dark-ink font-semibold">
+              <span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-dark-volt">01</span><span class="font-body text-label-md">Hunter</span></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-dark-volt"></span>
+            </a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs">02</span><span class="font-body text-label-md">Refine</span></span><span class="material-symbols-outlined text-[16px]">lock</span></a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs">03</span><span class="font-body text-label-md">Design</span></span><span class="material-symbols-outlined text-[16px]">lock</span></a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs">04</span><span class="font-body text-label-md">Docs</span></span><span class="material-symbols-outlined text-[16px]">lock</span></a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs">05</span><span class="font-body text-label-md">Export</span></span><span class="material-symbols-outlined text-[16px]">lock</span></a>
+          </nav>
+        </div>
+
+        <nav aria-label="Primary" class="px-3 py-4 flex flex-col gap-0.5">
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm bg-dark-elevated border-l-2 border-l-dark-volt text-dark-ink font-semibold"><span class="material-symbols-outlined text-[20px]">radar</span><span class="font-body text-label-md">Hunter</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">grid_view</span><span class="font-body text-label-md">Dashboard</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">lightbulb</span><span class="font-body text-label-md">Idea Engine</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">history</span><span class="font-body text-label-md">History</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">menu_book</span><span class="font-body text-label-md">Methodology</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">bookmark</span><span class="font-body text-label-md">Watchlist</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">tune</span><span class="font-body text-label-md">My AI</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">admin_panel_settings</span><span class="font-body text-label-md">Admin</span></a>
+        </nav>
+      </div>
+      <div class="p-4 border-t border-dark-hairline flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-body text-label-sm truncate">mara@fieldnotes.app</div>
+          <div class="font-mono text-mono-xs text-dark-muted">PRO WORKSPACE</div>
+        </div>
+        <button type="button" aria-label="Sign out" class="p-1.5 rounded-sm text-dark-muted hover:text-dark-ink"><span class="material-symbols-outlined text-[18px]">logout</span></button>
+      </div>
+    </aside>
+
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="sticky top-0 z-20 h-14 bg-dark-canvas border-b border-dark-hairline px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2 text-dark-muted">
+          <span class="font-body text-label-md">Field Notes</span>
+          <span>/</span>
+          <span class="font-body text-label-md text-dark-ink font-medium">Opportunity Hunter</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button type="button" aria-label="Quick search" class="w-8 h-8 rounded-sm flex items-center justify-center text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[18px]">search</span></button>
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded-sm bg-dark-panel border border-dark-hairline">
+            <span class="w-2 h-2 rounded-full bg-dark-volt"></span>
+            <span class="font-mono text-mono-xs tabular-nums">14/50</span>
+          </div>
+          <button type="button" aria-label="Light mode" class="w-8 h-8 rounded-sm flex items-center justify-center text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[18px]">light_mode</span></button>
+          <button type="button" aria-label="Help" class="w-8 h-8 rounded-sm flex items-center justify-center text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[18px]">help</span></button>
+          <button type="button" aria-label="Settings" class="w-8 h-8 rounded-sm flex items-center justify-center text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[18px]">settings</span></button>
+        </div>
+      </header>
+
+      <main class="max-w-[1440px] w-full mx-auto px-6 py-8 flex flex-col gap-6">
+        <section class="flex flex-wrap items-end justify-between gap-4">
+          <div class="flex flex-col gap-1.5">
+            <span class="font-mono text-mono-xs uppercase text-dark-muted">STAGE 01 · PLAY STORE SIGNAL DESK</span>
+            <h1 class="font-headline text-display-lg text-dark-ink">Opportunity Hunter</h1>
+            <p class="font-body text-body-md text-dark-muted max-w-2xl">Trending app ideas, validated against Play Store listings. High ratings coupled with underserved install volume.</p>
+          </div>
+          <button type="button" class="inline-flex items-center gap-2 h-10 px-4 rounded-sm bg-dark-primary text-dark-on-primary hover:bg-dark-primary-hover font-body text-label-lg">
+            <span class="material-symbols-outlined text-[18px]">radar</span>
+            Scan Play Store
+          </button>
+        </section>
+
+        <section class="rounded bg-dark-panel border border-dark-hairline p-5 flex flex-col gap-4">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1 flex items-center">
+              <span class="material-symbols-outlined text-[18px] text-dark-muted absolute left-3 pointer-events-none">search</span>
+              <input type="search" aria-label="Play Store keyword" placeholder="e.g. minimalist habit tracker, offline inventory…" class="h-11 w-full rounded-sm bg-dark-elevated border border-dark-input-border pl-10 pr-3 font-body text-body-md text-dark-ink placeholder:text-dark-muted focus:outline-none focus:ring-2 focus:ring-dark-focus-ring">
+            </div>
+            <button type="button" class="h-11 px-5 rounded-sm bg-dark-primary text-dark-on-primary hover:bg-dark-primary-hover font-body text-label-lg shrink-0">Scan Play Store</button>
+          </div>
+          <div class="pt-3 border-t border-dark-hairline flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center gap-1.5 font-mono text-mono-xs uppercase text-dark-volt pr-1"><span class="w-2 h-2 rounded-full bg-dark-volt"></span>LIVE</span>
+            <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-dark-elevated border border-dark-hairline"><span class="w-1.5 h-1.5 rounded-full bg-dark-success"></span><span class="font-body text-label-md">offline inventory</span><span class="font-mono text-mono-xs text-dark-muted">18 · 2h ago</span></button>
+            <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-dark-elevated border border-dark-hairline"><span class="w-1.5 h-1.5 rounded-full bg-dark-success"></span><span class="font-body text-label-md">minimalist habit tracker</span><span class="font-mono text-mono-xs text-dark-muted">24 · 5h ago</span></button>
+            <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-dark-elevated border border-dark-hairline"><span class="w-1.5 h-1.5 rounded-full bg-dark-warning"></span><span class="font-body text-label-md">receipt scanner ocr</span><span class="font-mono text-mono-xs text-dark-muted">11 · 1d ago</span></button>
+          </div>
+        </section>
+
+        <section class="rounded bg-dark-panel border border-dark-hairline grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-dark-hairline">
+          <div class="px-5 py-4 flex flex-col gap-1"><span class="font-body text-label-sm text-dark-muted">Opportunities</span><span class="font-mono text-mono-md tabular-nums">142</span></div>
+          <div class="px-5 py-4 flex flex-col gap-1"><span class="font-body text-label-sm text-dark-muted">Bookmarked</span><span class="font-mono text-mono-md tabular-nums">19</span></div>
+          <div class="px-5 py-4 flex flex-col gap-1"><span class="font-body text-label-sm text-dark-muted">Scans</span><span class="font-mono text-mono-md tabular-nums">38</span></div>
+          <div class="px-5 py-4 flex flex-col gap-1"><span class="font-body text-label-sm text-dark-muted">Watchlist terms</span><span class="font-mono text-mono-md tabular-nums">6</span></div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-8 flex flex-col gap-6">
+            <section class="rounded bg-dark-panel border border-dark-hairline p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <h2 class="font-body text-title-md">Quick intake</h2>
+                <div class="inline-flex p-1 rounded-sm bg-dark-elevated border border-dark-hairline gap-1">
+                  <button type="button" class="px-3 py-1 rounded-sm bg-dark-panel text-dark-ink border border-dark-hairline font-body text-label-md">Upload</button>
+                  <button type="button" class="px-3 py-1 rounded-sm text-dark-muted font-body text-label-md">Paste link</button>
+                  <button type="button" class="px-3 py-1 rounded-sm text-dark-muted font-body text-label-md">Type idea</button>
+                </div>
+              </div>
+              <div class="rounded bg-dark-canvas border border-dashed border-dark-input-border p-5 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-[20px] text-dark-muted">upload_file</span>
+                  <div>
+                    <p class="font-body text-body-md">Drop Play Store CSV, review export, or product brief</p>
+                    <p class="font-body text-label-sm text-dark-muted">Supports .csv, .md, .txt up to 10 MB</p>
+                  </div>
+                </div>
+                <button type="button" class="h-9 px-3.5 rounded-sm bg-dark-panel border border-dark-hairline font-body text-label-md">Browse files</button>
+              </div>
+            </section>
+
+            <article class="rounded bg-dark-panel border border-dark-hairline p-6 flex flex-col gap-4">
+              <div class="flex items-start justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                  <div class="w-10 h-10 rounded-sm bg-dark-elevated border border-dark-hairline flex items-center justify-center font-mono text-mono-sm font-semibold">HL</div>
+                  <div>
+                    <span class="font-mono text-mono-xs uppercase text-dark-muted block">TOP OPPORTUNITY · PRODUCTIVITY</span>
+                    <h2 class="font-headline text-display-sm">Habit Ledger — Offline</h2>
+                  </div>
+                </div>
+                <div class="flex items-start gap-4">
+                  <div class="text-right">
+                    <div class="font-mono text-mono-lg tabular-nums">72/100</div>
+                    <div class="flex items-center justify-end gap-2 mt-1"><span class="w-10 h-1 bg-dark-success rounded-full"></span><span class="font-mono text-mono-xs uppercase text-dark-success">HIGH SIGNAL</span></div>
+                  </div>
+                  <button type="button" aria-label="Bookmark" class="p-1.5 text-dark-volt"><span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span></button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-6 py-2.5 border-y border-dark-hairline font-mono text-mono-sm tabular-nums">
+                <span>Rating 4.45</span><span class="text-dark-muted">·</span><span>Installs 50,000+</span><span class="text-dark-muted">·</span><span>Velocity +18% / wk</span><span class="text-dark-muted">·</span><span class="text-dark-muted">com.habitledger.app</span>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <p class="font-body text-body-md text-dark-muted max-w-xl">Users praise zero-account local storage, while 1-star reviews repeatedly request CSV export and home-screen streak widgets.</p>
+                <button type="button" class="h-10 px-4 rounded-sm bg-dark-primary text-dark-on-primary font-body text-label-lg">Analyze</button>
+              </div>
+            </article>
+
+            <section class="rounded bg-dark-panel border border-dark-hairline overflow-hidden">
+              <div class="p-5 border-b border-dark-hairline flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-baseline gap-2.5"><h2 class="font-body text-title-md">Ranked opportunities</h2><span class="font-mono text-mono-sm text-dark-muted">142</span></div>
+                  <button type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-sm hover:bg-dark-elevated font-body text-label-md"><span class="material-symbols-outlined text-[18px]">download</span>Export CSV</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <input type="search" placeholder="Filter by title or package ID…" class="h-9 flex-1 min-w-[200px] rounded-sm bg-dark-elevated border border-dark-hairline px-3 font-body text-body-md text-dark-ink placeholder:text-dark-muted">
+                  <button type="button" class="h-9 px-3 rounded-sm bg-dark-elevated border border-dark-hairline font-body text-label-md">Saved only</button>
+                  <select aria-label="Sort opportunities" class="h-9 rounded-sm bg-dark-elevated border border-dark-hairline px-3 font-body text-label-md text-dark-ink"><option>Score: High to low</option></select>
+                </div>
+              </div>
+              <table class="w-full text-left border-collapse">
+                <thead class="border-b border-dark-hairline">
+                  <tr>
+                    <th class="py-3 px-4 font-mono text-mono-xs uppercase text-dark-muted">Rank</th>
+                    <th class="py-3 px-4 font-mono text-mono-xs uppercase text-dark-muted">Application</th>
+                    <th class="py-3 px-4 font-mono text-mono-xs uppercase text-dark-muted">Category</th>
+                    <th class="py-3 px-4 font-mono text-mono-xs uppercase text-dark-muted">Score</th>
+                    <th class="py-3 px-4 font-mono text-mono-xs uppercase text-dark-muted">Rating / Installs</th>
+                    <th class="py-3 px-4 font-mono text-mono-xs uppercase text-dark-muted text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-dark-hairline">
+                  <tr class="h-[52px] hover:bg-dark-elevated"><td class="px-4 font-mono text-mono-sm text-dark-muted">#01</td><td class="px-4 font-body text-body-md font-medium">Habit Ledger — Offline</td><td class="px-4 font-body text-label-md text-dark-muted">Productivity</td><td class="px-4"><div class="flex items-center gap-2"><span class="font-mono text-mono-sm">72/100</span><span class="w-8 h-1 bg-dark-success rounded-full"></span></div></td><td class="px-4 font-mono text-mono-sm text-dark-muted">4.45 · 50,000+</td><td class="px-4 text-right"><button type="button" class="h-8 px-2.5 rounded-sm bg-dark-elevated border border-dark-hairline font-body text-label-md">Analyze</button></td></tr>
+                  <tr class="h-[52px] hover:bg-dark-elevated"><td class="px-4 font-mono text-mono-sm text-dark-muted">#02</td><td class="px-4 font-body text-body-md font-medium">Invoice Snap — Solo</td><td class="px-4 font-body text-label-md text-dark-muted">Business</td><td class="px-4"><div class="flex items-center gap-2"><span class="font-mono text-mono-sm">68/100</span><span class="w-8 h-1 bg-dark-success rounded-full"></span></div></td><td class="px-4 font-mono text-mono-sm text-dark-muted">4.62 · 100,000+</td><td class="px-4 text-right"><button type="button" class="h-8 px-2.5 rounded-sm bg-dark-elevated border border-dark-hairline font-body text-label-md">Analyze</button></td></tr>
+                  <tr class="h-[52px] hover:bg-dark-elevated"><td class="px-4 font-mono text-mono-sm text-dark-muted">#03</td><td class="px-4 font-body text-body-md font-medium">Pantry Stock Offline</td><td class="px-4 font-body text-label-md text-dark-muted">Tools</td><td class="px-4"><div class="flex items-center gap-2"><span class="font-mono text-mono-sm">59/100</span><span class="w-6 h-1 bg-dark-warning rounded-full"></span></div></td><td class="px-4 font-mono text-mono-sm text-dark-muted">4.31 · 500,000+</td><td class="px-4 text-right"><button type="button" class="h-8 px-2.5 rounded-sm bg-dark-elevated border border-dark-hairline font-body text-label-md">Analyze</button></td></tr>
+                </tbody>
+              </table>
+            </section>
+          </div>
+
+          <aside class="lg:col-span-4 flex flex-col gap-6">
+            <section class="rounded bg-dark-panel border border-dark-hairline p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between"><h2 class="font-body text-title-md">Watchlist</h2><span class="font-mono text-mono-xs text-dark-muted">06:51 EAT</span></div>
+              <div class="flex flex-wrap gap-2">
+                <span class="px-2.5 py-1 rounded-sm bg-dark-elevated border border-dark-hairline font-body text-label-md">offline inventory ×</span>
+                <span class="px-2.5 py-1 rounded-sm bg-dark-elevated border border-dark-hairline font-body text-label-md">minimalist habit ×</span>
+              </div>
+              <div class="flex gap-2">
+                <input type="text" placeholder="Add keyword…" aria-label="Add keyword" class="h-9 flex-1 min-w-0 rounded-sm bg-dark-elevated border border-dark-input-border px-3 font-body text-body-md text-dark-ink">
+                <button type="button" class="h-9 px-3.5 rounded-sm bg-dark-primary text-dark-on-primary font-body text-label-md">Save keywords</button>
+              </div>
+            </section>
+
+            <section class="rounded bg-dark-panel border border-dark-hairline overflow-hidden">
+              <div class="px-5 py-4 border-b border-dark-hairline flex items-center justify-between"><h2 class="font-body text-title-md">Idea Radar</h2><span class="font-mono text-mono-xs text-dark-muted">HN · REDDIT · PH</span></div>
+              <div class="divide-y divide-dark-hairline">
+                <div class="px-5 py-3.5"><div class="flex justify-between font-mono text-mono-xs text-dark-muted mb-1"><span>HACKER NEWS</span><span class="text-dark-volt">91 · 2h ago</span></div><div class="font-body text-body-md font-medium">Ask HN: Why is there no offline-first receipt ledger for sole proprietors?</div></div>
+                <div class="px-5 py-3.5"><div class="flex justify-between font-mono text-mono-xs text-dark-muted mb-1"><span>REDDIT</span><span>84 · 4h ago</span></div><div class="font-body text-body-md font-medium">Clean habit tracker without subscriptions or cloud login</div></div>
+              </div>
+              <div class="px-5 py-3.5 border-t border-dark-hairline flex justify-end"><button type="button" class="h-8 px-3 rounded-sm bg-dark-primary text-dark-on-primary font-body text-label-md">Send to Refine</button></div>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div role="status" class="fixed bottom-5 right-6 z-30 inline-flex items-center gap-3 px-4 py-2.5 rounded bg-dark-elevated text-dark-ink border border-dark-hairline shadow-sm">
+    <span class="w-2 h-2 rounded-full bg-dark-volt"></span>
+    <span class="font-body text-body-md">Saved Habit Ledger — Offline to Watchlist</span>
+    <button type="button" class="font-body text-label-md underline underline-offset-2">Undo</button>
+  </div>
+
+
+</body></html>

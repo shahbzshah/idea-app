@@ -1,0 +1,229 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Documentation (Dark) — Ideas App</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F5F4EF',
+        'light-panel': '#FFFFFF',
+        'light-inset': '#ECEAE3',
+        'light-hairline': '#DFDDD4',
+        'light-input-border': '#75777F',
+        'light-ink': '#16171D',
+        'light-muted': '#55565F',
+        'light-primary': '#16171D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-hover': '#2A2C35',
+        'light-volt-text': '#4E6E00',
+        'light-volt-fill': '#B9E64A',
+        'light-on-volt-fill': '#16171D',
+        'light-success': '#0B7A57',
+        'light-warning': '#B4540B',
+        'light-danger': '#B42318',
+        'light-focus-ring': '#16171D',
+        'dark-canvas': '#101117',
+        'dark-panel': '#181921',
+        'dark-elevated': '#22232C',
+        'dark-hairline': '#2D2F3A',
+        'dark-input-border': '#8A8B93',
+        'dark-ink': '#ECECF0',
+        'dark-muted': '#A3A5B0',
+        'dark-primary': '#F2F2F5',
+        'dark-on-primary': '#16171D',
+        'dark-primary-hover': '#DCDCE2',
+        'dark-volt': '#C8F169',
+        'dark-volt-fill': '#9EE939',
+        'dark-on-volt-fill': '#1F3700',
+        'dark-success': '#5FE0B8',
+        'dark-warning': '#FFB067',
+        'dark-danger': '#FF9E97',
+        'dark-focus-ring': '#C8F169',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'base': '4px',
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '20px',
+        'gutter-xl': '24px',
+        'section-sm': '32px',
+        'section-lg': '40px',
+      },
+      fontFamily: {
+        'display': ['"Instrument Serif"', 'sans-serif'],
+        'headline': ['"Instrument Serif"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.015em', fontWeight: '400' }],
+        'display-sm': ['40px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-sm-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '21px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '25px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'mono-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '500' }],
+        'mono-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.015em', fontWeight: '500' }],
+        'mono-md': ['24px', { lineHeight: '28px', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'mono-xs': ['11px', { lineHeight: '16px', letterSpacing: '0.06em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-dark-canvas text-dark-ink font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside class="w-[240px] shrink-0 min-h-[1024px] bg-dark-panel border-r border-dark-hairline flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <div class="h-14 px-5 flex items-center justify-between border-b border-dark-hairline">
+          <a href="#" class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-sm bg-dark-elevated border border-dark-hairline flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M12 4A8 8 0 0 1 20 12" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M12 7A5 5 0 0 1 17 12" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M12 10A2 2 0 0 1 14 12" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M5 19L19 5" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <span class="font-body text-title-md font-semibold">Ideas App</span>
+          </a>
+          <button type="button" aria-label="Collapse sidebar" class="text-dark-muted hover:text-dark-ink"><span class="material-symbols-outlined text-[18px]">dock_to_right</span></button>
+        </div>
+        <div class="px-3 py-4 border-b border-dark-hairline">
+          <div class="px-2 mb-2 font-mono text-mono-xs uppercase text-dark-muted">PIPELINE</div>
+          <nav aria-label="Pipeline stages" class="flex flex-col gap-0.5">
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-dark-muted">01</span><span class="font-body text-label-md">Hunter</span></span><span class="material-symbols-outlined text-[16px] text-dark-success">check</span></a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-dark-muted">02</span><span class="font-body text-label-md">Refine</span></span><span class="material-symbols-outlined text-[16px] text-dark-success">check</span></a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-dark-muted">03</span><span class="font-body text-label-md">Design</span></span><span class="material-symbols-outlined text-[16px] text-dark-success">check</span></a>
+            <a href="#" aria-current="step" class="flex items-center justify-between px-2.5 py-2 rounded-sm bg-dark-elevated border-l-2 border-l-dark-volt font-semibold"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-dark-volt">04</span><span class="font-body text-label-md">Docs</span></span><span class="w-1.5 h-1.5 rounded-full bg-dark-volt"></span></a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs">05</span><span class="font-body text-label-md">Export</span></span><span class="material-symbols-outlined text-[16px]">lock</span></a>
+          </nav>
+        </div>
+        <nav aria-label="Primary" class="px-3 py-4 flex flex-col gap-0.5">
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">radar</span><span class="font-body text-label-md">Hunter</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">grid_view</span><span class="font-body text-label-md">Dashboard</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm bg-dark-elevated border-l-2 border-l-dark-volt font-semibold"><span class="material-symbols-outlined text-[20px]">lightbulb</span><span class="font-body text-label-md">Idea Engine</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">history</span><span class="font-body text-label-md">History</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">menu_book</span><span class="font-body text-label-md">Methodology</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">bookmark</span><span class="font-body text-label-md">Watchlist</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">tune</span><span class="font-body text-label-md">My AI</span></a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[20px]">admin_panel_settings</span><span class="font-body text-label-md">Admin</span></a>
+        </nav>
+      </div>
+      <div class="p-4 border-t border-dark-hairline flex items-center justify-between gap-2">
+        <div class="min-w-0"><div class="font-body text-label-sm truncate">mara@fieldnotes.app</div><div class="font-mono text-mono-xs text-dark-muted">PRO WORKSPACE</div></div>
+        <button type="button" aria-label="Sign out" class="p-1.5 rounded-sm text-dark-muted hover:text-dark-ink"><span class="material-symbols-outlined text-[18px]">logout</span></button>
+      </div>
+    </aside>
+
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="sticky top-0 z-20 h-14 bg-dark-canvas border-b border-dark-hairline px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2 text-dark-muted"><span class="font-body text-label-md">Field Notes</span><span>/</span><span class="font-body text-label-md text-dark-ink font-medium">Habit Ledger — Offline</span><span>/</span><span class="font-mono text-mono-xs uppercase text-dark-volt">04 DOCS</span></div>
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded-sm bg-dark-panel border border-dark-hairline"><span class="w-2 h-2 rounded-full bg-dark-volt"></span><span class="font-mono text-mono-xs tabular-nums">24/50</span></div>
+          <button type="button" aria-label="Light mode" class="w-8 h-8 rounded-sm flex items-center justify-center text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[18px]">light_mode</span></button>
+          <button type="button" aria-label="Settings" class="w-8 h-8 rounded-sm flex items-center justify-center text-dark-muted hover:bg-dark-elevated"><span class="material-symbols-outlined text-[18px]">settings</span></button>
+        </div>
+      </header>
+
+      <main class="max-w-[1440px] w-full mx-auto px-6 py-8 flex flex-col gap-6">
+        <section><span class="font-mono text-mono-xs uppercase text-dark-muted block">STAGE 04 · PRODUCT DOCUMENTATION</span><h1 class="font-headline text-display-lg">Documentation</h1><p class="font-body text-body-md text-dark-muted">Habit Ledger — Offline · Architecture, PRD, data model, and agent build guides.</p></section>
+
+        <section class="rounded bg-dark-panel border border-dark-hairline p-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex-1 min-w-[260px] flex flex-col gap-2">
+            <div class="flex justify-between"><span class="font-mono text-mono-sm tabular-nums">12 of 19 documents</span><span class="font-mono text-mono-xs text-dark-muted">63%</span></div>
+            <div class="w-full h-1.5 rounded-full bg-dark-elevated overflow-hidden"><div class="h-full w-[63%] bg-dark-volt-fill rounded-full"></div></div>
+          </div>
+          <button type="button" class="h-10 px-4 rounded-sm bg-dark-primary text-dark-on-primary font-body text-label-lg">Generate all docs</button>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_280px] gap-6 items-start">
+          <nav aria-label="Document index" class="rounded bg-dark-panel border border-dark-hairline overflow-hidden">
+            <div class="p-3 border-b border-dark-hairline"><input type="search" placeholder="Filter docs…" aria-label="Filter docs" class="h-9 w-full rounded-sm bg-dark-elevated border border-dark-hairline px-3 font-body text-label-md text-dark-ink"></div>
+            <div class="divide-y divide-dark-hairline">
+              <a href="#" class="flex items-center justify-between px-3 py-2.5 bg-dark-elevated border-l-2 border-l-dark-volt font-semibold"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-dark-volt">01</span><span class="font-body text-label-md">PRD.md</span></span><span class="material-symbols-outlined text-[16px] text-dark-success">check</span></a>
+              <a href="#" class="flex items-center justify-between px-3 py-2.5 hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-dark-muted">02</span><span class="font-body text-label-md">ARCHITECTURE.md</span></span><span class="material-symbols-outlined text-[16px] text-dark-success">check</span></a>
+              <a href="#" class="flex items-center justify-between px-3 py-2.5 hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-dark-muted">03</span><span class="font-body text-label-md">DATA_MODEL.md</span></span><span class="material-symbols-outlined text-[16px] text-dark-success">check</span></a>
+              <a href="#" class="flex items-center justify-between px-3 py-2.5 hover:bg-dark-elevated"><span class="flex items-center gap-2"><span class="font-mono text-mono-xs text-dark-muted">04</span><span class="font-body text-label-md">MONETIZATION.md</span></span><span class="w-2 h-2 rounded-full bg-dark-warning"></span></a>
+            </div>
+          </nav>
+
+          <article class="rounded bg-dark-panel border border-dark-hairline overflow-hidden">
+            <header class="px-6 py-4 border-b border-dark-hairline flex flex-wrap items-center justify-between gap-3">
+              <div><span class="font-mono text-mono-xs uppercase text-dark-muted block">PRD.MD</span><h2 class="font-headline text-headline-lg">Product Requirements Document</h2></div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="h-8 px-2.5 rounded-sm border border-dark-hairline font-body text-label-md hover:bg-dark-elevated">Copy</button>
+                <button type="button" class="h-8 px-2.5 rounded-sm border border-dark-hairline font-body text-label-md hover:bg-dark-elevated">Edit</button>
+                <button type="button" class="h-8 px-2.5 rounded-sm border border-dark-hairline font-body text-label-md hover:bg-dark-elevated">History</button>
+                <button type="button" class="h-8 px-2.5 rounded-sm border border-dark-hairline font-body text-label-md hover:bg-dark-elevated">Print</button>
+              </div>
+            </header>
+            <div class="p-6 flex flex-col gap-4 max-w-prose">
+              <h3 class="font-headline text-headline-md">1. Core Principle: Local-First Ownership</h3>
+              <p class="font-body text-body-lg">Habit Ledger operates without user accounts, cloud databases, or background telemetry. All habit definitions and daily check-in records persist in an on-device SQLite database.</p>
+              <h3 class="font-headline text-headline-md">2. Schema &amp; Export Format</h3>
+              <pre class="rounded-sm bg-dark-elevated border border-dark-hairline p-4 font-mono text-mono-sm overflow-x-auto">CREATE TABLE checkins (
+  id INTEGER PRIMARY KEY,
+  habit_id TEXT NOT NULL,
+  logged_on TEXT NOT NULL,
+  note TEXT
+);</pre>
+            </div>
+          </article>
+
+          <aside class="rounded bg-dark-panel border border-dark-hairline p-5 flex flex-col gap-4">
+            <div class="flex items-center justify-between"><h2 class="font-body text-title-md">Consistency audit</h2><span class="font-mono text-mono-xs text-dark-warning">1 ISSUE</span></div>
+            <p class="font-body text-label-sm text-dark-muted">MONETIZATION.md still references a $4/mo subscription removed in Refine v3.</p>
+            <button type="button" class="h-9 px-3 rounded-sm bg-dark-primary text-dark-on-primary font-body text-label-md">Fix issues</button>
+            <div class="pt-4 border-t border-dark-hairline flex flex-col gap-2">
+              <span class="font-mono text-mono-xs uppercase text-dark-muted">LOCKED STACK DECISIONS</span>
+              <ul class="font-mono text-mono-xs flex flex-col gap-1.5"><li>· Kotlin Multiplatform + SQLite</li><li>· Jetpack Glance 2×2 Widget</li><li>· Zero-auth local storage</li></ul>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

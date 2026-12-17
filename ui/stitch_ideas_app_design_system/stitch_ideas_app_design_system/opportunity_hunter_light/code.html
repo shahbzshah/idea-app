@@ -1,0 +1,638 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Opportunity Hunter — Ideas App</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F5F4EF',
+        'light-panel': '#FFFFFF',
+        'light-inset': '#ECEAE3',
+        'light-hairline': '#DFDDD4',
+        'light-input-border': '#75777F',
+        'light-ink': '#16171D',
+        'light-muted': '#55565F',
+        'light-primary': '#16171D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-hover': '#2A2C35',
+        'light-volt-text': '#4E6E00',
+        'light-volt-fill': '#B9E64A',
+        'light-on-volt-fill': '#16171D',
+        'light-success': '#0B7A57',
+        'light-warning': '#B4540B',
+        'light-danger': '#B42318',
+        'light-focus-ring': '#16171D',
+        'dark-canvas': '#101117',
+        'dark-panel': '#181921',
+        'dark-elevated': '#22232C',
+        'dark-hairline': '#2D2F3A',
+        'dark-input-border': '#8A8B93',
+        'dark-ink': '#ECECF0',
+        'dark-muted': '#A3A5B0',
+        'dark-primary': '#F2F2F5',
+        'dark-on-primary': '#16171D',
+        'dark-primary-hover': '#DCDCE2',
+        'dark-volt': '#C8F169',
+        'dark-volt-fill': '#9EE939',
+        'dark-on-volt-fill': '#1F3700',
+        'dark-success': '#5FE0B8',
+        'dark-warning': '#FFB067',
+        'dark-danger': '#FF9E97',
+        'dark-focus-ring': '#C8F169',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'base': '4px',
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '20px',
+        'gutter-xl': '24px',
+        'section-sm': '32px',
+        'section-lg': '40px',
+      },
+      fontFamily: {
+        'display': ['"Instrument Serif"', 'sans-serif'],
+        'headline': ['"Instrument Serif"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.015em', fontWeight: '400' }],
+        'display-sm': ['40px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-sm-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '21px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '25px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'mono-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '500' }],
+        'mono-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.015em', fontWeight: '500' }],
+        'mono-md': ['24px', { lineHeight: '28px', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'mono-xs': ['11px', { lineHeight: '16px', letterSpacing: '0.06em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-canvas dark:bg-dark-canvas text-light-ink dark:text-dark-ink font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Left Sidebar (240px) -->
+    <aside class="w-[240px] shrink-0 min-h-[1024px] bg-light-panel dark:bg-dark-panel border-r border-light-hairline dark:border-dark-hairline flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <!-- Brand Mark + Wordmark -->
+        <div class="h-14 px-5 flex items-center justify-between border-b border-light-hairline dark:border-dark-hairline">
+          <a href="#" class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-sm bg-light-ink dark:bg-dark-elevated border border-light-ink dark:border-dark-hairline flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M12 4A8 8 0 0 1 20 12" stroke="#B9E64A" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M12 7A5 5 0 0 1 17 12" stroke="#B9E64A" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M12 10A2 2 0 0 1 14 12" stroke="#B9E64A" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M5 19L19 5" stroke="#B9E64A" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <span class="font-body text-title-md text-light-ink dark:text-dark-ink font-semibold" data-design-text-token="title-md">Ideas App</span>
+          </a>
+          <button type="button" aria-label="Collapse sidebar" class="text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+          </button>
+        </div>
+
+        <!-- Pipeline Stepper (01-05) -->
+        <div class="px-3 py-4 border-b border-light-hairline dark:border-dark-hairline">
+          <div class="px-2 mb-2 font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted" data-design-text-token="mono-xs">PIPELINE</div>
+          <nav aria-label="Pipeline stages" class="flex flex-col gap-0.5">
+            <a href="#" aria-current="step" class="flex items-center justify-between px-2.5 py-2 rounded-sm bg-light-inset dark:bg-dark-elevated border-l-2 border-l-light-volt-text dark:border-l-dark-volt text-light-ink dark:text-dark-ink font-semibold">
+              <span class="flex items-center gap-2">
+                <span class="font-mono text-mono-xs text-light-volt-text dark:text-dark-volt tabular-nums" data-design-text-token="mono-xs">01</span>
+                <span class="font-body text-label-md" data-design-text-token="label-md">Hunter</span>
+              </span>
+              <span class="w-1.5 h-1.5 rounded-full bg-light-volt-fill dark:bg-dark-volt" aria-hidden="true"></span>
+            </a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+              <span class="flex items-center gap-2">
+                <span class="font-mono text-mono-xs tabular-nums" data-design-text-token="mono-xs">02</span>
+                <span class="font-body text-label-md" data-design-text-token="label-md">Refine</span>
+              </span>
+              <span class="material-symbols-outlined text-[16px] text-light-muted dark:text-dark-muted" aria-hidden="true">lock</span>
+            </a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+              <span class="flex items-center gap-2">
+                <span class="font-mono text-mono-xs tabular-nums" data-design-text-token="mono-xs">03</span>
+                <span class="font-body text-label-md" data-design-text-token="label-md">Design</span>
+              </span>
+              <span class="material-symbols-outlined text-[16px] text-light-muted dark:text-dark-muted" aria-hidden="true">lock</span>
+            </a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+              <span class="flex items-center gap-2">
+                <span class="font-mono text-mono-xs tabular-nums" data-design-text-token="mono-xs">04</span>
+                <span class="font-body text-label-md" data-design-text-token="label-md">Docs</span>
+              </span>
+              <span class="material-symbols-outlined text-[16px] text-light-muted dark:text-dark-muted" aria-hidden="true">lock</span>
+            </a>
+            <a href="#" class="flex items-center justify-between px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+              <span class="flex items-center gap-2">
+                <span class="font-mono text-mono-xs tabular-nums" data-design-text-token="mono-xs">05</span>
+                <span class="font-body text-label-md" data-design-text-token="label-md">Export</span>
+              </span>
+              <span class="material-symbols-outlined text-[16px] text-light-muted dark:text-dark-muted" aria-hidden="true">lock</span>
+            </a>
+          </nav>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Primary" class="px-3 py-4 flex flex-col gap-0.5">
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm bg-light-inset dark:bg-dark-elevated border-l-2 border-l-light-volt-text dark:border-l-dark-volt text-light-ink dark:text-dark-ink font-semibold">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">radar</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">Hunter</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">grid_view</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">Dashboard</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">lightbulb</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">Idea Engine</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">history</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">History</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_book</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">Methodology</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">Watchlist</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">tune</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">My AI</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">admin_panel_settings</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">Admin</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Account Footer -->
+      <div class="p-4 border-t border-light-hairline dark:border-dark-hairline flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-body text-label-sm text-light-ink dark:text-dark-ink truncate" data-design-text-token="label-sm">mara@fieldnotes.app</div>
+          <div class="font-mono text-mono-xs text-light-muted dark:text-dark-muted" data-design-text-token="mono-xs">PRO WORKSPACE</div>
+        </div>
+        <button type="button" aria-label="Sign out" class="p-1.5 rounded-sm text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Sticky Top Bar (56px) -->
+      <header class="sticky top-0 z-20 h-14 bg-light-canvas dark:bg-dark-canvas border-b border-light-hairline dark:border-dark-hairline px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2 text-light-muted dark:text-dark-muted">
+          <span class="font-body text-label-md" data-design-text-token="label-md">Field Notes</span>
+          <span aria-hidden="true">/</span>
+          <span class="font-body text-label-md text-light-ink dark:text-dark-ink font-medium" data-design-text-token="label-md">Opportunity Hunter</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button type="button" aria-label="Quick search" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+          </button>
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded-sm bg-light-panel dark:bg-dark-panel border border-light-hairline dark:border-dark-hairline">
+            <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.5"></circle>
+              <circle cx="10" cy="10" r="7" fill="none" stroke="#4E6E00" stroke-width="2.5" stroke-dasharray="44" stroke-dashoffset="18" stroke-linecap="round" transform="rotate(-90 10 10)"></circle>
+            </svg>
+            <span class="font-mono text-mono-xs text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-xs">14/50</span>
+          </div>
+          <button type="button" id="theme-toggle" aria-label="Toggle color theme" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+          </button>
+          <button type="button" aria-label="Help" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">help</span>
+          </button>
+          <button type="button" aria-label="Settings" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="max-w-[1440px] w-full mx-auto px-6 py-8 flex flex-col gap-6">
+        <!-- Page Header -->
+        <section class="flex flex-wrap items-end justify-between gap-4">
+          <div class="flex flex-col gap-1.5">
+            <span class="font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted" data-design-text-token="mono-xs">STAGE 01 · PLAY STORE SIGNAL DESK</span>
+            <h1 class="font-headline text-display-lg text-light-ink dark:text-dark-ink" data-design-text-token="display-lg">Opportunity Hunter</h1>
+            <p class="font-body text-body-md text-light-muted dark:text-dark-muted max-w-2xl" data-design-text-token="body-md">
+              Trending app ideas, validated against Play Store listings. High ratings coupled with underserved install volume.
+            </p>
+          </div>
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-focus-ring dark:focus-visible:ring-dark-focus-ring transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">radar</span>
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">Scan Play Store</span>
+          </button>
+        </section>
+
+        <!-- Full-width Scan Panel -->
+        <section class="rounded bg-light-panel dark:bg-dark-panel border border-light-hairline dark:border-dark-hairline p-5 flex flex-col gap-4">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1 flex items-center">
+              <span class="material-symbols-outlined text-[18px] text-light-muted dark:text-dark-muted absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+              <input type="search" aria-label="Play Store keyword" placeholder="e.g. minimalist habit tracker, offline inventory…" class="h-11 w-full rounded-sm bg-light-panel dark:bg-dark-elevated border border-light-input-border dark:border-dark-input-border pl-10 pr-3 font-body text-body-md text-light-ink dark:text-dark-ink placeholder:text-light-muted dark:placeholder:text-dark-muted focus:border-light-ink dark:focus:border-dark-volt focus:outline-none focus:ring-2 focus:ring-light-focus-ring dark:focus:ring-dark-focus-ring">
+            </div>
+            <button type="button" class="h-11 px-5 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover font-body text-label-lg shrink-0 transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Scan Play Store</span>
+            </button>
+          </div>
+
+          <div class="pt-3 border-t border-light-hairline dark:border-dark-hairline flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center gap-1.5 font-mono text-mono-xs uppercase text-light-volt-text dark:text-dark-volt pr-1" data-design-text-token="mono-xs">
+              <span class="w-2 h-2 rounded-full bg-light-volt-fill dark:bg-dark-volt" aria-hidden="true"></span>
+              LIVE
+            </span>
+            <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline hover:border-light-ink dark:hover:border-dark-ink transition-colors duration-state-change">
+              <span class="w-1.5 h-1.5 rounded-full bg-light-success dark:bg-dark-success" aria-hidden="true"></span>
+              <span class="font-body text-label-md text-light-ink dark:text-dark-ink" data-design-text-token="label-md">offline inventory</span>
+              <span class="font-mono text-mono-xs text-light-muted dark:text-dark-muted tabular-nums" data-design-text-token="mono-xs">18 · 2h ago</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline hover:border-light-ink dark:hover:border-dark-ink transition-colors duration-state-change">
+              <span class="w-1.5 h-1.5 rounded-full bg-light-success dark:bg-dark-success" aria-hidden="true"></span>
+              <span class="font-body text-label-md text-light-ink dark:text-dark-ink" data-design-text-token="label-md">minimalist habit tracker</span>
+              <span class="font-mono text-mono-xs text-light-muted dark:text-dark-muted tabular-nums" data-design-text-token="mono-xs">24 · 5h ago</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline hover:border-light-ink dark:hover:border-dark-ink transition-colors duration-state-change">
+              <span class="w-1.5 h-1.5 rounded-full bg-light-warning dark:bg-dark-warning" aria-hidden="true"></span>
+              <span class="font-body text-label-md text-light-ink dark:text-dark-ink" data-design-text-token="label-md">receipt scanner ocr</span>
+              <span class="font-mono text-mono-xs text-light-muted dark:text-dark-muted tabular-nums" data-design-text-token="mono-xs">11 · 1d ago</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Stat Ledger (One horizontal hairline-divided strip) -->
+        <section aria-label="Pipeline metrics" class="rounded bg-light-panel dark:bg-dark-panel border border-light-hairline dark:border-dark-hairline grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-light-hairline dark:divide-dark-hairline">
+          <div class="px-5 py-4 flex flex-col gap-1">
+            <span class="font-body text-label-sm text-light-muted dark:text-dark-muted" data-design-text-token="label-sm">Opportunities</span>
+            <span class="font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-md">142</span>
+          </div>
+          <div class="px-5 py-4 flex flex-col gap-1">
+            <span class="font-body text-label-sm text-light-muted dark:text-dark-muted" data-design-text-token="label-sm">Bookmarked</span>
+            <span class="font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-md">19</span>
+          </div>
+          <div class="px-5 py-4 flex flex-col gap-1">
+            <span class="font-body text-label-sm text-light-muted dark:text-dark-muted" data-design-text-token="label-sm">Scans</span>
+            <span class="font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-md">38</span>
+          </div>
+          <div class="px-5 py-4 flex flex-col gap-1">
+            <span class="font-body text-label-sm text-light-muted dark:text-dark-muted" data-design-text-token="label-sm">Watchlist terms</span>
+            <span class="font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-md">6</span>
+          </div>
+        </section>
+
+        <!-- 12-Column Body: Main Stream (8 cols) + Sticky Idea Radar Rail (4 cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Main Stream (8 cols) -->
+          <div class="lg:col-span-8 flex flex-col gap-6">
+            <!-- Intake Panel -->
+            <section class="rounded bg-light-panel dark:bg-dark-panel border border-light-hairline dark:border-dark-hairline p-5 flex flex-col gap-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-body text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Quick intake</h2>
+                <!-- Segmented Control -->
+                <div role="tablist" aria-label="Intake source" class="inline-flex p-1 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline gap-1">
+                  <button role="tab" aria-selected="true" class="px-3 py-1 rounded-sm bg-light-panel dark:bg-dark-panel text-light-ink dark:text-dark-ink border border-light-hairline dark:border-dark-hairline font-body text-label-md" data-intake-tab="upload">
+                    <span data-design-text-token="label-md">Upload</span>
+                  </button>
+                  <button role="tab" aria-selected="false" class="px-3 py-1 rounded-sm text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink font-body text-label-md" data-intake-tab="link">
+                    <span data-design-text-token="label-md">Paste link</span>
+                  </button>
+                  <button role="tab" aria-selected="false" class="px-3 py-1 rounded-sm text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink font-body text-label-md" data-intake-tab="type">
+                    <span data-design-text-token="label-md">Type idea</span>
+                  </button>
+                </div>
+              </div>
+              <div id="intake-upload" class="rounded bg-light-canvas dark:bg-dark-canvas border border-dashed border-light-input-border dark:border-dark-input-border p-5 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-[20px] text-light-muted dark:text-dark-muted" aria-hidden="true">upload_file</span>
+                  <div>
+                    <p class="font-body text-body-md text-light-ink dark:text-dark-ink" data-design-text-token="body-md">Drop Play Store CSV, review export, or product brief</p>
+                    <p class="font-body text-label-sm text-light-muted dark:text-dark-muted" data-design-text-token="label-sm">Supports .csv, .md, .txt up to 10 MB</p>
+                  </div>
+                </div>
+                <button type="button" class="h-9 px-3.5 rounded-sm bg-light-panel dark:bg-dark-panel border border-light-hairline dark:border-dark-hairline text-light-ink dark:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated font-body text-label-md shrink-0">
+                  <span data-design-text-token="label-md">Browse files</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Top Opportunity Featured Panel -->
+            <article class="rounded bg-light-panel dark:bg-dark-panel border border-light-hairline dark:border-dark-hairline p-6 flex flex-col gap-4">
+              <div class="flex items-start justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                  <div class="w-10 h-10 rounded-sm bg-light-ink dark:bg-dark-elevated text-light-on-primary dark:text-dark-ink border border-light-hairline dark:border-dark-hairline flex items-center justify-center font-mono text-mono-sm font-semibold shrink-0">HL</div>
+                  <div>
+                    <span class="font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted block" data-design-text-token="mono-xs">TOP OPPORTUNITY · PRODUCTIVITY</span>
+                    <h2 class="font-headline text-display-sm text-light-ink dark:text-dark-ink" data-design-text-token="display-sm">Habit Ledger — Offline</h2>
+                  </div>
+                </div>
+                <div class="flex items-start gap-4">
+                  <div class="text-right">
+                    <div class="font-mono text-mono-lg text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-lg">72/100</div>
+                    <div class="flex items-center justify-end gap-2 mt-1">
+                      <span class="w-10 h-1 bg-light-success dark:bg-dark-success rounded-full" aria-hidden="true"></span>
+                      <span class="font-mono text-mono-xs uppercase text-light-success dark:text-dark-success" data-design-text-token="mono-xs">HIGH SIGNAL</span>
+                    </div>
+                  </div>
+                  <button type="button" aria-label="Bookmark opportunity" class="p-1.5 rounded-sm text-light-volt-text dark:text-dark-volt hover:bg-light-inset dark:hover:bg-dark-elevated">
+                    <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-6 py-2.5 border-y border-light-hairline dark:border-dark-hairline font-mono text-mono-sm text-light-ink dark:text-dark-ink tabular-nums">
+                <span data-design-text-token="mono-sm">Rating 4.45</span>
+                <span class="text-light-muted dark:text-dark-muted">·</span>
+                <span data-design-text-token="mono-sm">Installs 50,000+</span>
+                <span class="text-light-muted dark:text-dark-muted">·</span>
+                <span data-design-text-token="mono-sm">Velocity +18% / wk</span>
+                <span class="text-light-muted dark:text-dark-muted">·</span>
+                <span class="text-light-muted dark:text-dark-muted" data-design-text-token="mono-sm">com.habitledger.app</span>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <p class="font-body text-body-md text-light-muted dark:text-dark-muted max-w-xl" data-design-text-token="body-md">
+                  Users praise zero-account local storage, while 1-star reviews repeatedly request CSV export and home-screen streak widgets.
+                </p>
+                <button type="button" class="h-10 px-4 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover font-body text-label-lg shrink-0">
+                  <span data-design-text-token="label-lg">Analyze</span>
+                </button>
+              </div>
+            </article>
+
+            <!-- Ranked Opportunities Ledger Panel -->
+            <section class="rounded bg-light-panel dark:bg-dark-panel border border-light-hairline dark:border-dark-hairline overflow-hidden">
+              <div class="p-5 border-b border-light-hairline dark:border-dark-hairline flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-4">
+                  <div class="flex items-baseline gap-2.5">
+                    <h2 class="font-body text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Ranked opportunities</h2>
+                    <span class="font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums" data-design-text-token="mono-sm">142</span>
+                  </div>
+                  <button type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-sm text-light-ink dark:text-dark-ink hover:bg-light-inset dark:hover:bg-dark-elevated font-body text-label-md">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+                    <span data-design-text-token="label-md">Export CSV</span>
+                  </button>
+                </div>
+
+                <!-- Filter Row -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <div class="relative flex-1 min-w-[200px]">
+                    <span class="material-symbols-outlined text-[18px] text-light-muted dark:text-dark-muted absolute left-2.5 top-2.5 pointer-events-none" aria-hidden="true">search</span>
+                    <input type="search" placeholder="Filter by title or package ID…" class="h-9 w-full rounded-sm bg-light-canvas dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline pl-9 pr-3 font-body text-body-md text-light-ink dark:text-dark-ink placeholder:text-light-muted dark:placeholder:text-dark-muted focus:outline-none focus:ring-2 focus:ring-light-focus-ring dark:focus:ring-dark-focus-ring">
+                  </div>
+                  <button type="button" aria-pressed="false" class="h-9 px-3 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline text-light-ink dark:text-dark-ink font-body text-label-md inline-flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">star</span>
+                    <span data-design-text-token="label-md">Saved only</span>
+                  </button>
+                  <select aria-label="Sort opportunities" class="h-9 rounded-sm bg-light-panel dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline px-3 font-body text-label-md text-light-ink dark:text-dark-ink">
+                    <option>Score: High to low</option>
+                    <option>Rating: High to low</option>
+                    <option>Installs: Low to high</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Desktop Ledger Table -->
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead class="sticky top-0 bg-light-panel dark:bg-dark-panel border-b border-light-hairline dark:border-dark-hairline">
+                    <tr>
+                      <th scope="col" class="py-3 px-4 font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted">Rank</th>
+                      <th scope="col" class="py-3 px-4 font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted">Application</th>
+                      <th scope="col" class="py-3 px-4 font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted">Category</th>
+                      <th scope="col" class="py-3 px-4 font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted">Score</th>
+                      <th scope="col" class="py-3 px-4 font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted">Rating / Installs</th>
+                      <th scope="col" class="py-3 px-4 font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-hairline dark:divide-dark-hairline">
+                    <tr class="h-[52px] hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+                      <td class="px-4 font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">#01</td>
+                      <td class="px-4">
+                        <div class="flex items-center gap-3">
+                          <div class="w-9 h-9 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline flex items-center justify-center font-mono text-mono-xs font-semibold shrink-0">HL</div>
+                          <div>
+                            <div class="font-body text-body-md font-medium text-light-ink dark:text-dark-ink">Habit Ledger — Offline</div>
+                            <div class="font-mono text-mono-xs text-light-muted dark:text-dark-muted">com.habitledger.app</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-4 font-body text-label-md text-light-muted dark:text-dark-muted">Productivity</td>
+                      <td class="px-4">
+                        <div class="flex items-center gap-2">
+                          <span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink tabular-nums">72/100</span>
+                          <span class="w-8 h-1 bg-light-success dark:bg-dark-success rounded-full" aria-hidden="true"></span>
+                        </div>
+                      </td>
+                      <td class="px-4 font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">4.45 · 50,000+</td>
+                      <td class="px-4 text-right">
+                        <button type="button" class="h-8 px-2.5 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline font-body text-label-md text-light-ink dark:text-dark-ink hover:border-light-ink">Analyze</button>
+                      </td>
+                    </tr>
+                    <tr class="h-[52px] hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+                      <td class="px-4 font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">#02</td>
+                      <td class="px-4">
+                        <div class="flex items-center gap-3">
+                          <div class="w-9 h-9 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline flex items-center justify-center font-mono text-mono-xs font-semibold shrink-0">IS</div>
+                          <div>
+                            <div class="font-body text-body-md font-medium text-light-ink dark:text-dark-ink">Invoice Snap — Solo</div>
+                            <div class="font-mono text-mono-xs text-light-muted dark:text-dark-muted">io.invoicesnap.solo</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-4 font-body text-label-md text-light-muted dark:text-dark-muted">Business</td>
+                      <td class="px-4">
+                        <div class="flex items-center gap-2">
+                          <span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink tabular-nums">68/100</span>
+                          <span class="w-8 h-1 bg-light-success dark:bg-dark-success rounded-full" aria-hidden="true"></span>
+                        </div>
+                      </td>
+                      <td class="px-4 font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">4.62 · 100,000+</td>
+                      <td class="px-4 text-right">
+                        <button type="button" class="h-8 px-2.5 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline font-body text-label-md text-light-ink dark:text-dark-ink hover:border-light-ink">Analyze</button>
+                      </td>
+                    </tr>
+                    <tr class="h-[52px] hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+                      <td class="px-4 font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">#03</td>
+                      <td class="px-4">
+                        <div class="flex items-center gap-3">
+                          <div class="w-9 h-9 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline flex items-center justify-center font-mono text-mono-xs font-semibold shrink-0">PS</div>
+                          <div>
+                            <div class="font-body text-body-md font-medium text-light-ink dark:text-dark-ink">Pantry Stock Offline</div>
+                            <div class="font-mono text-mono-xs text-light-muted dark:text-dark-muted">net.pantrystock.local</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-4 font-body text-label-md text-light-muted dark:text-dark-muted">Tools</td>
+                      <td class="px-4">
+                        <div class="flex items-center gap-2">
+                          <span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink tabular-nums">59/100</span>
+                          <span class="w-6 h-1 bg-light-warning dark:bg-dark-warning rounded-full" aria-hidden="true"></span>
+                        </div>
+                      </td>
+                      <td class="px-4 font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">4.31 · 500,000+</td>
+                      <td class="px-4 text-right">
+                        <button type="button" class="h-8 px-2.5 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline font-body text-label-md text-light-ink dark:text-dark-ink hover:border-light-ink">Analyze</button>
+                      </td>
+                    </tr>
+                    <tr class="h-[52px] hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change">
+                      <td class="px-4 font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">#04</td>
+                      <td class="px-4">
+                        <div class="flex items-center gap-3">
+                          <div class="w-9 h-9 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline flex items-center justify-center font-mono text-mono-xs font-semibold shrink-0">FN</div>
+                          <div>
+                            <div class="font-body text-body-md font-medium text-light-ink dark:text-dark-ink">Field Note Audio</div>
+                            <div class="font-mono text-mono-xs text-light-muted dark:text-dark-muted">app.fieldnote.voice</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-4 font-body text-label-md text-light-muted dark:text-dark-muted">Productivity</td>
+                      <td class="px-4">
+                        <div class="flex items-center gap-2">
+                          <span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink tabular-nums">41/100</span>
+                          <span class="w-4 h-1 bg-light-danger dark:bg-dark-danger rounded-full" aria-hidden="true"></span>
+                        </div>
+                      </td>
+                      <td class="px-4 font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">4.12 · 5,000,000+</td>
+                      <td class="px-4 text-right">
+                        <button type="button" class="h-8 px-2.5 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline font-body text-label-md text-light-ink dark:text-dark-ink hover:border-light-ink">Analyze</button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <!-- Sticky Idea Radar Rail (4 cols) -->
+          <aside class="lg:col-span-4 lg:sticky lg:top-20 flex flex-col gap-6">
+            <!-- Watchlist Panel -->
+            <section class="rounded bg-light-panel dark:bg-dark-panel border border-light-hairline dark:border-dark-hairline p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <h2 class="font-body text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Watchlist</h2>
+                <span class="font-mono text-mono-xs text-light-muted dark:text-dark-muted" data-design-text-token="mono-xs">AUTO-SCANS DAILY AT 06:51 EAT</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline font-body text-label-md">
+                  offline inventory
+                  <button type="button" aria-label="Remove offline inventory" class="text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink">×</button>
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline font-body text-label-md">
+                  minimalist habit
+                  <button type="button" aria-label="Remove minimalist habit" class="text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink">×</button>
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-light-inset dark:bg-dark-elevated border border-light-hairline dark:border-dark-hairline font-body text-label-md">
+                  local pdf signer
+                  <button type="button" aria-label="Remove local pdf signer" class="text-light-muted dark:text-dark-muted hover:text-light-ink dark:hover:text-dark-ink">×</button>
+                </span>
+              </div>
+              <div class="flex gap-2">
+                <input type="text" placeholder="Add keyword…" aria-label="Add watchlist keyword" class="h-9 flex-1 min-w-0 rounded-sm bg-light-canvas dark:bg-dark-elevated border border-light-input-border dark:border-dark-input-border px-3 font-body text-body-md text-light-ink dark:text-dark-ink placeholder:text-light-muted dark:placeholder:text-dark-muted">
+                <button type="button" class="h-9 px-3.5 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover font-body text-label-md shrink-0">Save keywords</button>
+              </div>
+            </section>
+
+            <!-- Idea Radar Feed -->
+            <section class="rounded bg-light-panel dark:bg-dark-panel border border-light-hairline dark:border-dark-hairline overflow-hidden">
+              <div class="px-5 py-4 border-b border-light-hairline dark:border-dark-hairline flex items-center justify-between">
+                <h2 class="font-body text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Idea Radar</h2>
+                <span class="font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted" data-design-text-token="mono-xs">HN · REDDIT · PH</span>
+              </div>
+              <div class="divide-y divide-light-hairline dark:divide-dark-hairline">
+                <button type="button" class="w-full text-left px-5 py-3.5 hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change flex flex-col gap-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted">HACKER NEWS</span>
+                    <span class="font-mono text-mono-xs text-light-volt-text dark:text-dark-volt tabular-nums">91 · 2h ago</span>
+                  </div>
+                  <span class="font-body text-body-md font-medium text-light-ink dark:text-dark-ink">Ask HN: Why is there no offline-first receipt ledger for sole proprietors?</span>
+                </button>
+                <button type="button" class="w-full text-left px-5 py-3.5 hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change flex flex-col gap-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted">REDDIT · r/androidapps</span>
+                    <span class="font-mono text-mono-xs text-light-ink dark:text-dark-ink tabular-nums">84 · 4h ago</span>
+                  </div>
+                  <span class="font-body text-body-md font-medium text-light-ink dark:text-dark-ink">Looking for a clean habit tracker without subscriptions or cloud login</span>
+                </button>
+                <button type="button" class="w-full text-left px-5 py-3.5 hover:bg-light-inset dark:hover:bg-dark-elevated transition-colors duration-state-change flex flex-col gap-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-mono-xs uppercase text-light-muted dark:text-dark-muted">PRODUCT HUNT</span>
+                    <span class="font-mono text-mono-xs text-light-ink dark:text-dark-ink tabular-nums">77 · 6h ago</span>
+                  </div>
+                  <span class="font-body text-body-md font-medium text-light-ink dark:text-dark-ink">ShelfCount — barcode-only pantry tracker for small kitchens</span>
+                </button>
+              </div>
+              <div class="px-5 py-3.5 border-t border-light-hairline dark:border-dark-hairline bg-light-canvas dark:bg-dark-canvas flex items-center justify-between">
+                <span class="font-body text-label-sm text-light-muted dark:text-dark-muted">Select a signal to inspect brief</span>
+                <button type="button" class="h-8 px-3 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-md">Send to Refine</button>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Bookmark Confirmation Toast -->
+  <div role="status" aria-live="polite" class="fixed bottom-5 right-6 z-30 inline-flex items-center gap-3 px-4 py-2.5 rounded bg-light-ink dark:bg-dark-elevated text-light-on-primary dark:text-dark-ink border border-light-ink dark:border-dark-hairline shadow-sm">
+    <span class="w-2 h-2 rounded-full bg-light-volt-fill dark:bg-dark-volt shrink-0" aria-hidden="true"></span>
+    <span class="font-body text-body-md">Saved Habit Ledger — Offline to Watchlist</span>
+    <button type="button" class="font-body text-label-md underline underline-offset-2 hover:opacity-80">Undo</button>
+    <button type="button" aria-label="Dismiss" class="text-light-on-primary/70 dark:text-dark-muted hover:text-light-on-primary dark:hover:text-dark-ink">
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+    </button>
+  </div>
+
+
+</body></html>

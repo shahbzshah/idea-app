@@ -1,0 +1,195 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in (Dark) — Ideas App</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F5F4EF',
+        'light-panel': '#FFFFFF',
+        'light-inset': '#ECEAE3',
+        'light-hairline': '#DFDDD4',
+        'light-input-border': '#75777F',
+        'light-ink': '#16171D',
+        'light-muted': '#55565F',
+        'light-primary': '#16171D',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-hover': '#2A2C35',
+        'light-volt-text': '#4E6E00',
+        'light-volt-fill': '#B9E64A',
+        'light-on-volt-fill': '#16171D',
+        'light-success': '#0B7A57',
+        'light-warning': '#B4540B',
+        'light-danger': '#B42318',
+        'light-focus-ring': '#16171D',
+        'dark-canvas': '#101117',
+        'dark-panel': '#181921',
+        'dark-elevated': '#22232C',
+        'dark-hairline': '#2D2F3A',
+        'dark-input-border': '#8A8B93',
+        'dark-ink': '#ECECF0',
+        'dark-muted': '#A3A5B0',
+        'dark-primary': '#F2F2F5',
+        'dark-on-primary': '#16171D',
+        'dark-primary-hover': '#DCDCE2',
+        'dark-volt': '#C8F169',
+        'dark-volt-fill': '#9EE939',
+        'dark-on-volt-fill': '#1F3700',
+        'dark-success': '#5FE0B8',
+        'dark-warning': '#FFB067',
+        'dark-danger': '#FF9E97',
+        'dark-focus-ring': '#C8F169',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'base': '4px',
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '20px',
+        'gutter-xl': '24px',
+        'section-sm': '32px',
+        'section-lg': '40px',
+      },
+      fontFamily: {
+        'display': ['"Instrument Serif"', 'sans-serif'],
+        'headline': ['"Instrument Serif"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.015em', fontWeight: '400' }],
+        'display-sm': ['40px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-sm-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '21px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '25px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'mono-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.02em', fontWeight: '500' }],
+        'mono-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.015em', fontWeight: '500' }],
+        'mono-md': ['24px', { lineHeight: '28px', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'mono-xs': ['11px', { lineHeight: '16px', letterSpacing: '0.06em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .dot-grid-dark { background-image: radial-gradient(#2D2F3A 1px, transparent 1px); background-size: 20px 20px; }
+  </style>
+</head>
+<body class="bg-dark-canvas text-dark-ink font-body antialiased">
+  <div class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside class="lg:col-span-5 bg-dark-panel border-b lg:border-b-0 lg:border-r border-dark-hairline p-8 lg:p-12 flex flex-col justify-between dot-grid-dark">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-sm bg-dark-elevated border border-dark-hairline flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 4A8 8 0 0 1 20 12" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M12 7A5 5 0 0 1 17 12" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M12 10A2 2 0 0 1 14 12" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M5 19L19 5" stroke="#C8F169" stroke-width="2" stroke-linecap="round"></path>
+          </svg>
+        </span>
+        <span class="font-body text-title-md font-semibold">Ideas App</span>
+      </div>
+
+      <div class="my-12 flex flex-col gap-8">
+        <h2 class="font-headline text-display-lg text-dark-ink text-balance">
+          Turn a Play Store keyword into a finished build pack.
+        </h2>
+
+        <div class="rounded bg-dark-elevated border border-dark-hairline p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-dark-volt"></span>
+              <span class="font-mono text-mono-xs text-dark-ink">01 HUNTER</span>
+            </div>
+            <span class="flex-1 h-px bg-dark-hairline"></span>
+            <span class="font-mono text-mono-xs text-dark-muted">02 REFINE</span>
+            <span class="flex-1 h-px bg-dark-hairline"></span>
+            <span class="font-mono text-mono-xs text-dark-muted">03 DESIGN</span>
+            <span class="flex-1 h-px bg-dark-hairline"></span>
+            <span class="font-mono text-mono-xs text-dark-muted">04 DOCS</span>
+            <span class="flex-1 h-px bg-dark-hairline"></span>
+            <span class="font-mono text-mono-xs text-dark-muted">05 EXPORT</span>
+          </div>
+          <p class="font-mono text-mono-xs text-dark-muted">SIGNAL DESK · PLAY STORE SCORING · STITCH HANDOFF · 19-DOC PACK</p>
+        </div>
+      </div>
+
+      <div class="font-mono text-mono-xs text-dark-muted">FIELD NOTES WORKBENCH · v2.4</div>
+    </aside>
+
+    <main class="lg:col-span-7 bg-dark-canvas flex items-center justify-center p-8 lg:p-12">
+      <div class="w-full max-w-[400px] flex flex-col gap-6">
+        <div class="flex flex-col gap-1.5">
+          <span class="font-mono text-mono-xs uppercase text-dark-muted">Welcome back</span>
+          <h1 class="font-headline text-display-lg text-dark-ink">Sign in</h1>
+        </div>
+
+        <form class="flex flex-col gap-4">
+          <label class="flex flex-col gap-1.5">
+            <span class="font-body text-label-md">Email</span>
+            <input type="email" autocomplete="email" placeholder="mara@fieldnotes.app" class="h-11 w-full rounded-sm bg-dark-panel border border-dark-input-border px-3 font-body text-body-md text-dark-ink placeholder:text-dark-muted focus:outline-none focus:ring-2 focus:ring-dark-focus-ring focus:ring-offset-2 focus:ring-offset-dark-canvas">
+          </label>
+
+          <label class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-label-md">Password</span>
+              <a href="#" class="font-body text-label-sm text-dark-muted hover:text-dark-ink">Forgot password?</a>
+            </div>
+            <div class="relative flex items-center">
+              <input type="password" autocomplete="current-password" placeholder="Enter your password" class="h-11 w-full rounded-sm bg-dark-panel border border-dark-input-border pl-3 pr-10 font-body text-body-md text-dark-ink placeholder:text-dark-muted focus:outline-none focus:ring-2 focus:ring-dark-focus-ring focus:ring-offset-2 focus:ring-offset-dark-canvas">
+              <button type="button" aria-label="Show password" class="absolute right-2.5 text-dark-muted hover:text-dark-ink"><span class="material-symbols-outlined text-[18px]">visibility</span></button>
+            </div>
+          </label>
+
+          <button type="submit" class="h-11 w-full rounded-sm bg-dark-primary text-dark-on-primary hover:bg-dark-primary-hover font-body text-label-lg mt-2">Sign in</button>
+        </form>
+
+        <div class="pt-4 border-t border-dark-hairline flex flex-col gap-2">
+          <p class="font-body text-body-md text-dark-muted">New to Ideas App? <a href="#" class="text-dark-ink font-medium underline underline-offset-2">Create one</a></p>
+          <p class="font-body text-label-sm text-dark-muted">Encrypted session · API keys stay scoped to your workspace.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+
+</body></html>
