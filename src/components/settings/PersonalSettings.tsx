@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch, readJson } from "@/lib/api";
+import {
+  readChromePins,
+  setChromePinned,
+  type ChromeBar,
+} from "@/lib/chrome-prefs";
 import { Card, LoadingState } from "@/components/ui";
 import ChangePasswordCard from "@/components/ChangePasswordCard";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -674,6 +679,51 @@ function IntegrationsPanel() {
   );
 }
 
+const CHROME_BARS: Array<{ bar: ChromeBar; label: string }> = [
+  { bar: "nav", label: "Auto-hide the left navigation bar" },
+  { bar: "header", label: "Auto-hide the top bar" },
+  { bar: "dock", label: "Auto-hide the steps dock" },
+];
+
+function InterfacePanel() {
+  // Pinned = auto-hide off (bar always visible). Stored on this device.
+  const [pins, setPins] = useState<Record<ChromeBar, boolean>>({
+    nav: false,
+    header: false,
+    dock: false,
+  });
+
+  useEffect(() => {
+    setPins(readChromePins());
+  }, []);
+
+  function toggle(bar: ChromeBar, autoHide: boolean) {
+    setChromePinned(bar, !autoHide);
+    setPins(readChromePins());
+  }
+
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="font-serif text-xl font-medium">Interface</h2>
+      <p className="text-sm text-muted-foreground">
+        Navigation bars hide themselves when idle to give your work room.
+        Turn auto-hide off for any bar you want always visible. Changes
+        apply immediately on this device.
+      </p>
+      {CHROME_BARS.map(({ bar, label }) => (
+        <label key={bar} className="flex items-center gap-2 text-sm text-foreground">
+          <input
+            type="checkbox"
+            checked={!pins[bar]}
+            onChange={(e) => toggle(bar, e.target.checked)}
+          />
+          {label}
+        </label>
+      ))}
+    </Card>
+  );
+}
+
 function PreferencesPanel() {
   const [exportTool, setExportTool] = useState("cursor");
   const [digestOptIn, setDigestOptIn] = useState(false);
@@ -793,7 +843,13 @@ export default function PersonalSettings({ tab }: { tab: string }) {
   if (tab === "security") return <SecurityPanel />;
   if (tab === "ai") return <AiPanel />;
   if (tab === "integrations") return <IntegrationsPanel />;
-  if (tab === "preferences") return <PreferencesPanel />;
+  if (tab === "preferences")
+    return (
+      <div className="flex flex-col gap-5">
+        <InterfacePanel />
+        <PreferencesPanel />
+      </div>
+    );
   if (tab === "data") return <DataPanel />;
   return <ProfilePanel />;
 }

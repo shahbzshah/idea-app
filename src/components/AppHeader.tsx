@@ -6,6 +6,11 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ONBOARD_EVENT } from "@/lib/shortcuts";
 import { readJson } from "@/lib/api";
 import { forgetLoginNext } from "@/lib/client-state";
+import {
+  CHROME_PREFS_EVENT,
+  readChromePins,
+  setChromePinned,
+} from "@/lib/chrome-prefs";
 import QuotaIndicator from "@/components/QuotaIndicator";
 import ThemeSwitcher from "@/components/ThemeSwitcher";
 import PipelineStepper, {
@@ -15,12 +20,8 @@ import PipelineStepper, {
 } from "@/components/ui/stepper";
 import { SlideOver } from "@/components/ui/modal";
 
-/** Bottom-dock pin preference (steps dock stays visible when "1"). */
-const DOCK_PIN_KEY = "ideas-steps-dock-pinned";
 const DOCK_HIDE_DELAY_MS = 2500;
-const HEADER_PIN_KEY = "ideas-header-pinned";
 const HEADER_HIDE_DELAY_MS = 3000;
-const NAV_PIN_KEY = "ideas-nav-pinned";
 const NAV_HIDE_DELAY_MS = 2500;
 
 type ProjectCtx = {
@@ -120,13 +121,10 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
-    try {
-      if (localStorage.getItem(DOCK_PIN_KEY) === "1") setDockPinned(true);
-      if (localStorage.getItem(HEADER_PIN_KEY) === "1") setHeaderPinned(true);
-      if (localStorage.getItem(NAV_PIN_KEY) === "1") setNavPinned(true);
-    } catch {
-      /* ignore */
-    }
+    const pins = readChromePins();
+    setDockPinned(pins.dock);
+    setHeaderPinned(pins.header);
+    setNavPinned(pins.nav);
     // Watchlist badge in the left nav (silent on failure / signed out).
     (async () => {
       try {
@@ -302,33 +300,36 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
     el.style.marginLeft = navVisible ? "0px" : `-${el.offsetWidth}px`;
   }, [navVisible]);
 
+  // Apply auto-hide changes from Settings (same tab) or another tab
+  // immediately, without a reload.
+  useEffect(() => {
+    const applyPins = () => {
+      const pins = readChromePins();
+      setDockPinned(pins.dock);
+      setHeaderPinned(pins.header);
+      setNavPinned(pins.nav);
+      if (pins.dock) setDockHidden(false);
+      if (pins.header) setHeaderHidden(false);
+      if (pins.nav) setNavHidden(false);
+    };
+    window.addEventListener(CHROME_PREFS_EVENT, applyPins);
+    window.addEventListener("storage", applyPins);
+    return () => {
+      window.removeEventListener(CHROME_PREFS_EVENT, applyPins);
+      window.removeEventListener("storage", applyPins);
+    };
+  }, []);
+
   /** Pin/unpin all chrome bars (left nav + top bar + steps dock) together. */
   function toggleChromePins() {
     const next = !(dockPinned && headerPinned && navPinned);
-    setDockPinned(next);
-    setHeaderPinned(next);
-    setNavPinned(next);
-    try {
-      localStorage.setItem(DOCK_PIN_KEY, next ? "1" : "0");
-      localStorage.setItem(HEADER_PIN_KEY, next ? "1" : "0");
-      localStorage.setItem(NAV_PIN_KEY, next ? "1" : "0");
-    } catch {
-      /* ignore */
-    }
-    if (next) {
-      setDockHidden(false);
-      setHeaderHidden(false);
-      setNavHidden(false);
-    }
+    setChromePinned("dock", next);
+    setChromePinned("header", next);
+    setChromePinned("nav", next);
   }
 
   function hideDockNow() {
-    setDockPinned(false);
-    try {
-      localStorage.setItem(DOCK_PIN_KEY, "0");
-    } catch {
-      /* ignore */
-    }
+    setChromePinned("dock", false);
     setDockHidden(true);
   }
 
@@ -528,7 +529,7 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
             onClick={toggleChromePins}
             aria-pressed={dockPinned && headerPinned && navPinned}
             aria-label={dockPinned && headerPinned && navPinned ? "Navigation bars pinned — always visible" : "Keep navigation bars visible"}
-            title={dockPinned && headerPinned && navPinned ? "Navigation pinned — click to auto-hide" : "Keep the top bar and steps dock visible"}
+            title={dockPinned && headerPinned && navPinned ? "Navigation pinned — click to auto-hide" : "Keep the left nav, top bar and steps dock visible"}
             className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
               dockPinned && headerPinned && navPinned
                 ? "border-primary/50 bg-primary/10 text-primary"
