@@ -133,6 +133,26 @@ const keepWorkflow = [
   "| S7 | Premium / Paywall | Proposed |",
 ].join("\n");
 
+const keepReparentWorkflow = [
+  "## 1. Navigation Map",
+  "",
+  "```",
+  "ROOT (app launch)",
+  "└── MAIN SHELL — bottom tab bar (4 tabs)",
+  "      ├── TAB 1 ── S1 Home Dashboard",
+  "      │     ├── tap sync badge ────────────► S4 Sync & Backup Center",
+  "      │     └── tap note ──────────────────► S2 Note Editor",
+  "      ├── TAB 2 ── S4 Sync & Backup Center",
+  "      │     └── back ──────────────────────► S2 Note Editor",
+  "```",
+  "",
+  "| ID | Screen | Role |",
+  "| --- | --- | --- |",
+  "| S1 | Home Dashboard | Main |",
+  "| S2 | Note Editor | Detail |",
+  "| S4 | Sync & Backup Center | Main |",
+].join("\n");
+
 const expenseWorkflow = [
   "## 2. Navigation Map",
   "",
@@ -371,6 +391,31 @@ ok(
   "keep: IDs resolved to names, not raw S#",
   keepNames.every((name) => !/\bS\d+\b/.test(name)),
   keepNames.join(", "),
+);
+
+// --- 2b. Keep-style structural reparenting of duplicate nodes --------------
+const keepReparentResult = buildSiteMap({ title: "Keep Reparent", workflow: keepReparentWorkflow });
+const keepReparentTree = keepReparentResult.tree;
+const keepReparentHome = findNode(keepReparentTree, "Home Dashboard");
+ok(
+  "keep reparent: Sync & Backup Center is top-level sibling of Home Dashboard",
+  keepReparentTree?.name === "Home" &&
+    keepReparentTree.children.some((child) => child.name === "Sync & Backup Center") &&
+    keepReparentTree.children.some((child) => child.name === "Home Dashboard") &&
+    !childNames(keepReparentHome).includes("Sync & Backup Center"),
+  "root=" + keepReparentTree?.name + " children=" + childNames(keepReparentTree).join(", "),
+);
+ok(
+  "keep reparent: action-only Note Editor stays under Home Dashboard",
+  sameList(childNames(keepReparentHome), ["Note Editor"]) &&
+    findNode(keepReparentTree, "Note Editor") !== null,
+  childNames(keepReparentHome).join(", "),
+);
+ok(
+  "keep reparent: no duplicate S4 nodes and count stays stable",
+  collectNames(keepReparentTree).filter((name) => name === "Sync & Backup Center").length === 1 &&
+    keepReparentResult.nodeCount === 4,
+  "nodeCount=" + keepReparentResult.nodeCount,
 );
 
 // --- 3. Expense-style level/route bullets ---------------------------------

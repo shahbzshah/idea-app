@@ -322,7 +322,15 @@ function extractBracketName(text: string): string | null {
 
 function parseAsciiTreeBlocks(blocks: string[][], inventory: Map<string, string>): RawSiteNode[] {
   const roots: RawSiteNode[] = [];
-  const seen = new Set<string>();
+  const nodeInfo = new Map<string, { node: RawSiteNode; parent: RawSiteNode | null }>();
+  const subtreeContains = (root: RawSiteNode, target: RawSiteNode | null): boolean => {
+    if (!target) return false;
+    if (root === target) return true;
+    for (const child of root.children ?? []) {
+      if (subtreeContains(child, target)) return true;
+    }
+    return false;
+  };
   for (const block of blocks) {
     const stack: TreeFrame[] = [];
     for (const rawLine of block) {
@@ -365,6 +373,7 @@ function parseAsciiTreeBlocks(blocks: string[][], inventory: Map<string, string>
         const bracket = extractBracketName(candidate);
         if (bracket) name = bracket;
       }
+      const isAction = label.includes("►");
       while (stack.length > 0 && stack[stack.length - 1].col >= col) stack.pop();
       if (!name) {
         stack.push({ col, node: null });
@@ -376,8 +385,6 @@ function parseAsciiTreeBlocks(blocks: string[][], inventory: Map<string, string>
         continue;
       }
       const key = normalizeNameKey(cleaned);
-      if (seen.has(key)) continue;
-      seen.add(key);
       let parent: RawSiteNode | null = null;
       for (let i = stack.length - 1; i >= 0; i -= 1) {
         const frame = stack[i];
@@ -386,6 +393,29 @@ function parseAsciiTreeBlocks(blocks: string[][], inventory: Map<string, string>
           break;
         }
       }
+      const existing = nodeInfo.get(key);
+      if (existing) {
+        if (isAction) continue;
+        if (parent !== existing.parent && !subtreeContains(existing.node, parent)) {
+          if (existing.parent) {
+            const siblings = existing.parent.children ?? [];
+            const idx = siblings.indexOf(existing.node);
+            if (idx >= 0) siblings.splice(idx, 1);
+          } else {
+            const idx = roots.indexOf(existing.node);
+            if (idx >= 0) roots.splice(idx, 1);
+          }
+          if (parent) {
+            if (!parent.children) parent.children = [];
+            parent.children.push(existing.node);
+          } else {
+            roots.push(existing.node);
+          }
+          existing.parent = parent;
+        }
+        stack.push({ col, node: existing.node });
+        continue;
+      }
       const node: RawSiteNode = { name: cleaned, children: [] };
       if (parent) {
         if (!parent.children) parent.children = [];
@@ -393,6 +423,7 @@ function parseAsciiTreeBlocks(blocks: string[][], inventory: Map<string, string>
       } else {
         roots.push(node);
       }
+      nodeInfo.set(key, { node, parent });
       stack.push({ col, node });
     }
   }
