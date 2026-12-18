@@ -18,6 +18,20 @@ import { DOC_KINDS, applicableKinds } from "@/lib/constants";
 import { buildSkillsBundle } from "@/lib/skills";
 import { checkConsistency } from "@/lib/consistency";
 import { collectEnvVars, buildEnvExample, buildGitignore } from "@/lib/packfiles";
+import { buildSiteMap, renderSiteMapMarkdown } from "./sitemap";
+
+function parseIdeaFeatures(value: unknown): string[] {
+  let parsed: unknown = value;
+  if (typeof parsed === "string") {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((f): f is string => typeof f === "string");
+}
 
 export type ExportPack = {
   files: Record<string, string>;
@@ -68,6 +82,14 @@ export async function buildExportPack(opts: {
   const docs: Record<string, string> = {};
   for (const d of documents) docs[d.kind] = d.content;
 
+  const features = parseIdeaFeatures(idea.features);
+  const siteMap = buildSiteMap({
+    workflow: docs.WORKFLOW ?? undefined,
+    ui: docs.UI ?? undefined,
+    title: idea.title,
+    features,
+  });
+
   const files = tool.build({
     ideaTitle: idea.title,
     pitch: idea.pitch,
@@ -88,15 +110,14 @@ export async function buildExportPack(opts: {
   ].join(" ");
   files[".gitignore"] = buildGitignore(stackText);
 
+  // Deterministic site map — derived from the generated docs and the idea's
+  // feature list, no AI call.
+  files["docs/SITE_MAP.md"] = renderSiteMapMarkdown(siteMap, {
+    ideaTitle: idea.title,
+  });
+
   // Deterministic consistency report for the README: contradictions must
   // be visible in the pack, never silently shipped.
-  let features: string[] = [];
-  try {
-    const parsed = JSON.parse(idea.features);
-    if (Array.isArray(parsed)) features = parsed.map(String);
-  } catch {
-    // leave empty
-  }
   const consistency = checkConsistency({
     docs: documents.map((d) => ({ kind: d.kind, content: d.content })),
     idea: {

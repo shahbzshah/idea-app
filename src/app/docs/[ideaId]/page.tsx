@@ -26,7 +26,9 @@ import { useEscapeClose } from "@/lib/shortcuts";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import QuotaIndicator from "@/components/QuotaIndicator";
+import SiteMap from "@/components/SiteMap";
 import { Card, EmptyState, Expander, LoadingState, Spinner } from "@/components/ui";
+import { buildSiteMap } from "@/lib/sitemap";
 
 // Doc kinds the fix pass can regenerate from the locked stack — kept in
 // sync with STACK_SENSITIVE_KINDS in src/lib/docgen.ts.
@@ -50,8 +52,27 @@ type Idea = {
   title: string;
   status: string;
   updatedAt?: string;
+  features?: string[] | string | null;
   project: { id: string; category: string };
 };
+
+function parseIdeaFeatures(raw: Idea["features"]): string[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((value): value is string => typeof value === "string");
+  }
+  if (typeof raw !== "string") return [];
+  const text = raw.trim();
+  if (!text) return [];
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((value): value is string => typeof value === "string");
+    }
+  } catch {
+    return [];
+  }
+  return [];
+}
 
 // ---------------------------------------------------------------------------
 // DocHistoryMenu — foundation addition (version history UI).
@@ -301,6 +322,7 @@ export default function DocsPage() {
   const [docs, setDocs] = useState<Record<string, string>>({});
   const [docsMeta, setDocsMeta] = useState<Record<string, string>>({});
   const [activeKind, setActiveKind] = useState<string>(DOC_KINDS[0].kind);
+  const [viewMode, setViewMode] = useState<"doc" | "site-map">("doc");
   const [filter, setFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [genState, setGenState] = useState<{
@@ -982,6 +1004,17 @@ export default function DocsPage() {
     onFix: () => void fixDisagreements(),
   };
 
+  const siteMapResult = useMemo(
+    () =>
+      buildSiteMap({
+        workflow: docs.WORKFLOW,
+        ui: docs.UI,
+        title: idea?.title || "Project",
+        features: parseIdeaFeatures(idea?.features),
+      }),
+    [docs.WORKFLOW, docs.UI, idea?.title, idea?.features]
+  );
+
   if (loading) {
     return (
       <div className="w-full px-4 py-6 md:px-6 md:py-8">
@@ -1300,6 +1333,7 @@ export default function DocsPage() {
                             type="button"
                             onClick={() => {
                               setActiveKind(d.kind);
+                              setViewMode("doc");
                               setIndexOpen(false);
                             }}
                             className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
@@ -1440,7 +1474,69 @@ export default function DocsPage() {
 
         {/* RIGHT: document reader */}
         <section className="card-elevated w-full flex-1 overflow-hidden p-4 md:p-6 min-[900px]:p-8">
-          {activeContent || regenerating ? (
+          <div className="print-hide mb-5 flex flex-wrap items-center gap-2">
+            <div
+              className="inline-flex items-center gap-1 rounded-[var(--radius)] border border-border bg-muted/60 p-1"
+              role="group"
+              aria-label="Reader view"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === "doc"}
+                onClick={() => setViewMode("doc")}
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors ${
+                  viewMode === "doc"
+                    ? "border-border bg-card text-foreground"
+                    : "border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground"
+                }`}
+              >
+                <span className="material-symbols text-[16px]" aria-hidden="true">
+                  description
+                </span>
+                <span>Document</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "site-map"}
+                onClick={() => setViewMode("site-map")}
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors ${
+                  viewMode === "site-map"
+                    ? "border-border bg-card text-foreground"
+                    : "border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground"
+                }`}
+              >
+                <span className="material-symbols text-[16px]" aria-hidden="true">
+                  account_tree
+                </span>
+                <span>Site Map</span>
+              </button>
+            </div>
+          </div>
+          {viewMode === "site-map" ? (
+            loading ? (
+              <LoadingState label="Loading site map…" />
+            ) : (
+              <>
+                <div className="mb-6 border-b border-border pb-5">
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                      SITE MAP
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      DETERMINISTIC VIEW
+                    </span>
+                  </div>
+                  <h2 className="font-serif text-[1.75rem] font-medium leading-tight tracking-tight text-foreground">
+                    Site Map
+                  </h2>
+                  <p className="mt-1 font-mono text-xs text-muted-foreground">
+                    {idea.title}
+                  </p>
+                </div>
+                <SiteMap result={siteMapResult} />
+              </>
+            )
+          ) : activeContent || regenerating ? (
             <>
               <div className="mb-6 flex flex-col gap-4 border-b border-border pb-5 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">
