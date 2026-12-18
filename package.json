@@ -20,7 +20,8 @@
     "test:sitemap": "node scripts/sitemap-test.mjs",
     "palette:lab": "node scripts/palette-lab.mjs",
     "palette:calibrate": "node scripts/calibrate.mjs",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:demand": "node scripts/demand-test.mjs"
   },
   "dependencies": {
     "@google/stitch-sdk": "^0.3.5",

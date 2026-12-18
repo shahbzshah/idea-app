@@ -8,6 +8,7 @@ import {
 import { canonicalHash, normalizeEngineItem } from "@/lib/engine/normalize";
 import { buildIdeaBrief } from "@/lib/engine/idea";
 import { computeSignalScore } from "@/lib/engine/score";
+import { demandPercent, demandBand } from "@/lib/demand";
 import { trackEvent } from "@/lib/analytics";
 
 export const runtime = "nodejs";
@@ -99,6 +100,8 @@ export async function GET(req: Request) {
   return NextResponse.json({
     items: rows.map((r) => ({
       ...r,
+      demandPercent: demandPercent(r.signalScore),
+      demandBand: demandBand(demandPercent(r.signalScore)),
       tags: parseJson<string[]>(r.tags, []),
       metrics: parseJson<Record<string, unknown>>(r.metrics, {}),
       ideaBrief: parseJson<unknown>(r.ideaBrief, null),

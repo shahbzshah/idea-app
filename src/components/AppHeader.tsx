@@ -420,6 +420,18 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
               <span className="flex-1 whitespace-nowrap">Idea Engine</span>
             </Link>
             <Link
+              href="/feed"
+              aria-current={pathname.startsWith("/feed") ? "page" : undefined}
+              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
+                pathname.startsWith("/feed")
+                  ? "bg-primary font-semibold text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              <span aria-hidden className="material-symbols text-[18px] leading-none">dynamic_feed</span>
+              <span className="flex-1 whitespace-nowrap">Auto-Pilot Feed</span>
+            </Link>
+            <Link
               href="/history"
               aria-current={current === 5 ? "page" : undefined}
               className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
@@ -832,6 +844,10 @@ export default function AppHeader({ children, className = "" }: { children?: Rea
               <Link href="/engine" onClick={() => setDrawerOpen(false)} className="btn-ghost justify-start">
                 <span aria-hidden className="material-symbols text-[18px] leading-none">travel_explore</span>
                 Idea Engine
+              </Link>
+              <Link href="/feed" onClick={() => setDrawerOpen(false)} className="btn-ghost justify-start">
+                <span aria-hidden className="material-symbols text-[18px] leading-none">dynamic_feed</span>
+                Auto-Pilot Feed
               </Link>
               <Link href="/settings" onClick={() => setDrawerOpen(false)} className="btn-ghost justify-start">
                 <span aria-hidden className="material-symbols text-[18px] leading-none">settings</span>
