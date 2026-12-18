@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { generateWithStitch, generationKeyFor, StitchNotConnectedError } from "@/lib/stitch";
+import { generateWithStitch, generationKeyFor, importScreensFromStitch, StitchNotConnectedError } from "@/lib/stitch";
 import { estimateTokens, logAiUsage, completeAiUsage } from "@/lib/usage";
 
 export const runtime = "nodejs";
@@ -69,23 +69,6 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-
-  // Reconcile the target Stitch project.
-  //
-  // A run that dies mid-flight (server restart, MCP timeout) leaves the prompt
-  // pointing at a project that never received screens, while the real design
-  // lives in the newest imported batch. Prefer the batch: that is the design
-  // the user can see, so a fix has to land on it rather than on a dead id.
-  const newestBatch = await prisma.upload.findFirst({
-    where: { projectId, type: "html", batchId: { startsWith: "stitch-" } },
-    orderBy: { createdAt: "desc" },
-    select: { batchId: true },
-  });
-  const batchProjectId = newestBatch?.batchId?.replace(/^stitch-/, "") ?? null;
-  const targetProjectId =
-    batchProjectId && batchProjectId !== prompt.stitchProjectId
-      ? batchProjectId
-      : prompt.stitchProjectId;
 
   // The prompt actually sent: the canonical text, plus the review's fixes
   // when this is a revision run.
@@ -168,30 +151,87 @@ export async function POST(req: Request) {
     );
   }
 
+  // Canonical project resolution: one prompt id maps to one Stitch project,
+  // so a retry or "send fixes" revision reuses that same project and never
+  // creates another.
+  //
+  // A run that dies mid-flight (server restart, MCP timeout) leaves the prompt
+  // pointing at a project that never received screens, while the real design
+  // lives in the newest imported batch. Prefer the newest imported stitch
+  // batch's project, then the prompt's stored id, then the job's id.
+  const newestBatch = await prisma.upload.findFirst({
+    where: { projectId, type: "html", batchId: { startsWith: "stitch-" } },
+    orderBy: { createdAt: "desc" },
+    select: { batchId: true },
+  });
+  const batchProjectId = newestBatch?.batchId?.replace(/^stitch-/, "") ?? null;
+  const resumeProjectId = batchProjectId ?? prompt.stitchProjectId ?? existingJob?.externalProjectId ?? null;
+
   // Durable job: retries/resumes reuse the same Stitch project and job row.
-  const resumeProjectId = existingJob?.externalProjectId ?? targetProjectId;
-  const job = existingJob
-    ? await prisma.stitchGenerationJob.update({
-        where: { id: existingJob.id },
-        data: {
-          status: "generating",
-          attempts: { increment: 1 },
-          lastErrorCode: null,
-          lastErrorMessage: null,
-          heartbeatAt: new Date(),
-          finishedAt: null,
-          startedAt: existingJob.startedAt,
-        },
-      })
-    : await prisma.stitchGenerationJob.create({
+  let job: Awaited<ReturnType<typeof prisma.stitchGenerationJob.create>>;
+  if (existingJob) {
+    job = await prisma.stitchGenerationJob.update({
+      where: { id: existingJob.id },
+      data: {
+        status: "generating",
+        attempts: { increment: 1 },
+        lastErrorCode: null,
+        lastErrorMessage: null,
+        heartbeatAt: new Date(),
+        finishedAt: null,
+        startedAt: existingJob.startedAt,
+        // Re-point a job that previously pointed at a stale/duplicate project.
+        ...(resumeProjectId ? { externalProjectId: resumeProjectId } : {}),
+      },
+    });
+  } else {
+    try {
+      job = await prisma.stitchGenerationJob.create({
         data: {
           projectId,
           generationKey: genKey,
           status: "generating",
           attempts: 1,
-          externalProjectId: targetProjectId,
+          externalProjectId: resumeProjectId,
         },
       });
+    } catch (err) {
+      if ((err as { code?: string })?.code === "P2002") {
+        // Lost a race to another request creating the same prompt's job row.
+        const raced = await prisma.stitchGenerationJob.findUnique({
+          where: { projectId_generationKey: { projectId, generationKey: genKey } },
+        });
+        if (raced?.status === "completed" && raced.batchId) {
+          const existing = await prisma.upload.findMany({
+            where: { projectId, batchId: raced.batchId },
+            orderBy: { createdAt: "asc" },
+            select: { id: true, filename: true },
+          });
+          if (existing.length > 0) {
+            return NextResponse.json({
+              ok: true,
+              alreadyGenerated: true,
+              stitchProjectId: raced.externalProjectId ?? prompt.stitchProjectId,
+              batchId: raced.batchId,
+              imported: existing.length,
+              uploads: existing,
+              jobId: raced.id,
+              status: raced.status,
+            });
+          }
+        }
+        return NextResponse.json(
+          {
+            error: "This prompt is already generating in Stitch. You can leave this page - the job will keep running and can be resumed.",
+            generating: true,
+            ...(raced ? { jobId: raced.id, status: raced.status } : {}),
+          },
+          { status: 409 }
+        );
+      }
+      throw err;
+    }
+  }
   const jobId = job.id;
   const heartbeat = setInterval(() => {
     prisma.stitchGenerationJob
@@ -204,22 +244,75 @@ export async function POST(req: Request) {
   await prisma.stitchPrompt.update({
     where: { id: prompt.id },
     data: {
-      generationKey: genKey,
       generatingAt: new Date(),
-      // A new generation supersedes the previous result.
-      generatedAt: null,
-      generatedBatchId: null,
+      // The last completed result stays linked until this run succeeds.
     },
   });
-
-  const attemptId = await logAiUsage({
-    userId: auth.user.id,
-    projectId,
-    kind: "design",
-    tokensIn: estimateTokens(effectivePrompt.length),
-  });
-
   try {
+    if (!revision && resumeTargetProjectId) {
+      // A previous attempt may have died after Stitch accepted the prompt;
+      // screens can finish server-side minutes later. Import whatever the
+      // existing project now holds instead of triggering another generation
+      // inside the same project.
+      let resumed: Awaited<ReturnType<typeof importScreensFromStitch>> | null = null;
+      try {
+        resumed = await importScreensFromStitch(auth.user.id, projectId, resumeTargetProjectId, {});
+      } catch (err) {
+        const raw = err instanceof Error ? err.message : "";
+        // No screens yet is the normal first-run case — fall through and generate.
+        if (!raw.includes("has no screens yet")) throw err;
+      }
+      if (resumed) {
+        const batchId = `stitch-${resumeTargetProjectId}`;
+        const existing = await prisma.upload.findMany({
+          where: { projectId, batchId, type: "html" },
+          orderBy: { createdAt: "asc" },
+          select: { id: true, filename: true },
+        });
+        await prisma.stitchPrompt.update({
+          where: { id: prompt.id },
+          data: {
+            generationKey: genKey,
+            stitchProjectId: resumeTargetProjectId,
+            generatedBatchId: batchId,
+            generatedAt: new Date(),
+            generatingAt: null,
+          },
+        }).catch(() => {});
+        await prisma.stitchGenerationJob.update({
+          where: { id: jobId },
+          data: {
+            status: "completed",
+            externalProjectId: resumeTargetProjectId,
+            batchId,
+            heartbeatAt: new Date(),
+            finishedAt: new Date(),
+            lastErrorCode: null,
+            lastErrorMessage: null,
+          },
+        }).catch(() => {});
+        stopHeartbeat();
+        return NextResponse.json({
+          ok: true,
+          ...(resumed.created.length === 0 ? { alreadyGenerated: true } : {}),
+          stitchProjectId: resumeTargetProjectId,
+          batchId,
+          imported: existing.length,
+          uploads: existing,
+          jobId,
+          status: "completed",
+          resumed: true,
+        });
+      }
+    }
+
+    const attemptId = await logAiUsage({
+      userId: auth.user.id,
+      projectId,
+      kind: "design",
+      tokensIn: estimateTokens(effectivePrompt.length),
+    });
+
     const { stitchProjectId, screens } = await generateWithStitch(auth.user.id, {
       title: idea.title,
       promptText: effectivePrompt,
@@ -227,13 +320,14 @@ export async function POST(req: Request) {
       // Apply inside the project this prompt already owns — reconciled above
       // so it is the project that actually holds the current screens.
       stitchProjectId: resumeTargetProjectId,
+      // Never overwrite a known project: project creation only happens for a
+      // prompt that has no Stitch project yet (one prompt = one project).
       onProjectCreated: async (sid) => {
-        await prisma.stitchPrompt.update({
-          where: { id: prompt.id },
-          data: { stitchProjectId: sid },
-        });
+        await prisma.stitchPrompt
+          .updateMany({ where: { id: prompt.id, stitchProjectId: null }, data: { stitchProjectId: sid } })
+          .catch(() => {});
         await prisma.stitchGenerationJob
-          .update({ where: { id: jobId }, data: { externalProjectId: sid } })
+          .updateMany({ where: { id: jobId, externalProjectId: null }, data: { externalProjectId: sid } })
           .catch(() => {});
       },
     });
@@ -266,6 +360,7 @@ export async function POST(req: Request) {
     await prisma.stitchPrompt.update({
       where: { id: prompt.id },
       data: {
+        generationKey: genKey,
         stitchProjectId,
         generatedBatchId: batchId,
         generatedAt: new Date(),
@@ -337,7 +432,9 @@ export async function POST(req: Request) {
         ? "Stitch rejected the API key. Reconnect it in Settings."
         : code === "RATE_LIMITED"
           ? "Stitch rate limit hit. Wait a minute and try again."
-          : "Stitch generation failed. Try again, or use Copy prompt & Open Stitch manually.";
+          : raw.includes("STITCH_EXISTING_PROJECT_FAILED")
+            ? "Stitch didn't return this update of the prompt's existing design project, so no new Stitch project was created. Your existing screens are unchanged. Stitch can still finish the design in the background — wait a few minutes, then click Send to Stitch (auto) again (it will import them without regenerating) or use Sync from Stitch."
+            : "Stitch generation failed. Try again, or use Copy prompt & Open Stitch manually.";
     return NextResponse.json({ error: friendly }, { status: 502 });
   }
 }

@@ -36,7 +36,12 @@ export async function GET(req: Request) {
         features: true,
         updatedAt: true,
         project: {
-          select: { platform: true, category: true, techDecisions: true },
+          select: {
+            platform: true,
+            category: true,
+            techDecisions: true,
+            stackLock: true,
+          },
         },
       },
     });
@@ -96,6 +101,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       platform: idea.project.platform,
+      stackLock: idea.project.stackLock ?? null,
       docs,
       applicableKinds: applicableKinds(ideaLike).map((d) => d.kind),
       consistency: {

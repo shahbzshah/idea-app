@@ -10,12 +10,13 @@ export const maxDuration = 180;
 /**
  * POST /api/stitch/sync { projectId, ideaId }
  * Pull whatever screens the LINKED Stitch project currently has that
- * aren't imported here yet — no regeneration, no link pasting. The
+ * aren't imported here yet (refreshes existing screens on force sync) —
+ * no regeneration, no link pasting. The
  * prompt row's stored stitchProjectId is the address; callers bind it
  * via auto-generation or the one-time paste-a-link import.
  *   409 { needsLink } — no Stitch project bound to this prompt yet
  *   409 { needsKey }  — no Stitch API key connected
- *   200 { imported: 0, noScreens: true } — Stitch lists no screens
+ *   200 { imported: 0, updated: 0, noScreens: true } — Stitch lists no screens
  *     (upstream quirk for some projects; treated as nothing-new)
  */
 export async function POST(req: Request) {
@@ -56,13 +57,13 @@ export async function POST(req: Request) {
   const stitchProjectId = prompt.stitchProjectId;
 
   try {
-    const { batchId, created, skipped } = await importScreensFromStitch(
+    const { batchId, created, updated, skipped } = await importScreensFromStitch(
       auth.user.id,
       projectId,
       stitchProjectId,
       { force: !!force }
     );
-    if (created.length > 0) {
+    if (created.length > 0 || updated > 0) {
       await prisma.stitchPrompt
         .update({
           where: { id: prompt.id },
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
       stitchProjectId,
       batchId,
       imported: created.length,
+      updated,
       skipped,
       uploads: created,
     });
@@ -88,7 +90,7 @@ export async function POST(req: Request) {
     const raw = err instanceof Error ? err.message : "";
     if (raw.includes("has no screens yet")) {
       // Upstream listing quirk for some projects — nothing new, not an error.
-      return NextResponse.json({ ok: true, stitchProjectId, imported: 0, skipped: 0, noScreens: true });
+      return NextResponse.json({ ok: true, stitchProjectId, imported: 0, updated: 0, skipped: 0, noScreens: true });
     }
     console.error("[stitch/sync] failed:", err);
     const code = (err as { code?: string })?.code;

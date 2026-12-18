@@ -882,6 +882,7 @@ export default function DocsPage() {
   // /api/docs/align; anything else is regenerated directly. Old versions
   // are snapshotted by docgen first, so a fix can be undone from a doc's
   // history.
+  const stackLocked = !!stackLock?.trim();
   const fixSteps = (() => {
     const seen = new Set<string>();
     const steps: { kind: string; via: "align" | "generate" }[] = [];
@@ -890,7 +891,7 @@ export default function DocsPage() {
       seen.add(kind);
       steps.push({
         kind,
-        via: ALIGN_KINDS.has(kind) ? "align" : "generate",
+        via: ALIGN_KINDS.has(kind) && stackLocked ? "align" : "generate",
       });
     };
     for (const issue of consistencyIssues) {
@@ -926,30 +927,36 @@ export default function DocsPage() {
         // second attempt usually lands. Same shape as generateSingle.
         let lastErr: Error | null = null;
         for (let attempt = 0; attempt < 2; attempt++) {
+          if (attempt === 1)
+            setFixStep(
+              `Regenerating ${step.kind} (retrying…, ${i + 1} of ${fixSteps.length})…`
+            );
+          let res: Response;
           try {
-            if (attempt === 1)
-              setFixStep(
-                `Regenerating ${step.kind} (retrying…, ${i + 1} of ${fixSteps.length})…`
-              );
-            const res = await apiFetch(url, {
+            res = await apiFetch(url, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ ideaId, kind: step.kind }),
             });
-            if (!res.ok) {
-              const data = await res.json().catch(() => ({}));
-              throw new Error(
-                data.error || `Could not regenerate ${step.kind}.`
-              );
-            }
-            lastErr = null;
-            break;
           } catch (err) {
             lastErr =
               err instanceof Error
                 ? err
                 : new Error(`Could not regenerate ${step.kind}.`);
+            continue;
           }
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            const message =
+              data.error || `Could not regenerate ${step.kind}.`;
+            if (res.status >= 400 && res.status < 500) {
+              throw new Error(message);
+            }
+            lastErr = new Error(message);
+            continue;
+          }
+          lastErr = null;
+          break;
         }
         if (lastErr) throw lastErr;
       }

@@ -86,8 +86,17 @@ export default function RootLayout({
           type="font/woff2"
           crossOrigin="anonymous"
         />
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: noFlashScript }} />
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: extNoiseScript }} />
+        {/* Browsers hide the nonce content attribute, so React's dev hydration check sees "" and warns; suppress the attribute diff on these inline scripts. */}
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: noFlashScript }}
+        />
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: extNoiseScript }}
+        />
       </head>
       <body className="flex min-h-dvh flex-col">
         <HeaderSwitch initialPath={pathname}>{children}</HeaderSwitch>

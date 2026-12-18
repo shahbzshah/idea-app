@@ -200,9 +200,10 @@ export default function StitchPromptPage() {
     prompt?.generatingAt &&
       Date.now() - new Date(prompt.generatingAt).getTime() < 2 * 60 * 1000
   );
-  // Palette picked by the app from the colour library (see
+  // Legacy palette picked by the app from the colour library (see
   // src/lib/palettes.ts) — deterministic per project, shown in the
-  // "From Refine" card and baked into the prompt with exact hexes.
+  // "From Refine" card and baked into the prompt only when no pilot
+  // designTheme is active.
   const [palette, setPalette] = useState<Palette | null>(null);
   // Pilot design direction (sample-derived material theme, chosen by random
   // deal + AI + user memory). Null when the pilot flag is off/legacy prompt.
@@ -215,6 +216,8 @@ export default function StitchPromptPage() {
   const [lintReport, setLintReport] = useState<DesignLintReport | null>(null);
   const [lintLoading, setLintLoading] = useState(false);
   const [lintBatchId, setLintBatchId] = useState<string | null>(null);
+  const [lintTick, setLintTick] = useState(0);
+  const [lintCheckedAt, setLintCheckedAt] = useState<string | null>(null);
   // Platform switch: "mobile" | "web" | null (AI decides). Flipping it
   // swaps the stack lock + the two platform-determined decisions together.
   const [platform, setPlatform] = useState<AppPlatform | null>(null);
@@ -309,7 +312,7 @@ export default function StitchPromptPage() {
     }
   }, [projectId]);
 
-  const loadLint = useCallback(async () => {
+  const loadLint = useCallback(async (): Promise<DesignLintReport | null> => {
     setLintLoading(true);
     try {
       const res = await apiFetch(`/api/design/lint?projectId=${projectId}`, undefined, { redirectOn401: false });
@@ -318,11 +321,18 @@ export default function StitchPromptPage() {
           report?: DesignLintReport;
           batchId?: string | null;
         };
-        setLintReport(data.report ?? null);
+        const report = data.report ?? null;
+        setLintReport(report);
         setLintBatchId(data.batchId ?? null);
+        setLintCheckedAt(
+          new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        );
+        return report;
       }
+      return null;
     } catch {
       /* lint is advisory */
+      return null;
     } finally {
       setLintLoading(false);
     }
@@ -385,7 +395,7 @@ export default function StitchPromptPage() {
 
   useEffect(() => {
     void loadLint();
-  }, [loadLint, uploads.length]);
+  }, [loadLint, uploads.length, lintTick]);
 
   useEffect(() => {
     load();
@@ -538,7 +548,10 @@ export default function StitchPromptPage() {
   async function refreshUploads(): Promise<void> {
     const listRes = await apiFetch(`/api/uploads?projectId=${projectId}`);
     const list = await readJson<{ uploads?: DesignUpload[] }>(listRes, "Could not refresh uploads.");
-    if (Array.isArray(list.uploads)) setUploads(list.uploads);
+    if (Array.isArray(list.uploads)) {
+      setUploads(list.uploads);
+      setLintTick((n) => n + 1);
+    }
     setSelectedKey(null);
   }
 
@@ -602,7 +615,7 @@ export default function StitchPromptPage() {
    * refocus) stay silent unless something actually arrives; manual
    * clicks always report back.
    */
-  async function syncFromStitch(manual: boolean) {
+  async function syncFromStitch(manual: boolean, quiet = false) {
     if (!docsIdeaId || syncingStitch) return;
     lastSyncRef.current = Date.now();
     setSyncingStitch(true);
@@ -617,6 +630,7 @@ export default function StitchPromptPage() {
         needsKey?: boolean;
         needsLink?: boolean;
         imported?: number;
+        updated?: number;
         noScreens?: boolean;
       };
       if (res.status === 409) {
@@ -630,13 +644,22 @@ export default function StitchPromptPage() {
         if (manual) setError(json.error || "Sync failed.");
         return;
       }
-      if (json.imported && json.imported > 0) {
+      const imported = json.imported ?? 0;
+      const updated = json.updated ?? 0;
+      if (imported > 0 || updated > 0) {
         await refreshUploads();
-        toast(`${json.imported} new screens imported from Stitch.`, "success");
-      } else if (manual) {
+        if (!quiet) {
+          toast(
+            imported > 0
+              ? `${imported} new screen${imported === 1 ? "" : "s"} imported from Stitch.`
+              : `${updated} screen${updated === 1 ? "" : "s"} refreshed from Stitch.`,
+            "success"
+          );
+        }
+      } else if (manual && !quiet) {
         toast(
           json.noScreens
-            ? "Stitch lists no screens for this project yet — generate there first, then sync."
+            ? "No screens listed in Stitch yet — if a generation is in progress it can take a few minutes to appear. Try Sync again shortly."
             : "Everything is already up to date.",
           "success"
         );
@@ -817,11 +840,82 @@ export default function StitchPromptPage() {
     await runAutoGenerate(block);
   }
 
+  /**
+   * Group deterministic lint findings into one instruction per rule+suggestion
+   * so the same issue repeated across screens is sent once with every screen
+   * it affects.
+   */
+  function buildLintFixPrompt(): string {
+    const findings = lintReport?.findings ?? [];
+    if (findings.length === 0) return "";
+    const groups = new Map<
+      string,
+      { severity: string; message: string; suggestion: string; files: Set<string> }
+    >();
+    for (const f of findings) {
+      const key = `${f.severity}|${f.ruleId}|${f.suggestion}`;
+      const name = f.file.split(/[\\/]/).pop()?.replace(/\.html?$/i, "") || f.file;
+      let g = groups.get(key);
+      if (!g) {
+        g = { severity: f.severity, message: f.message, suggestion: f.suggestion, files: new Set() };
+        groups.set(key, g);
+      }
+      g.files.add(name);
+    }
+    const all = Array.from(groups.values());
+    const lines = [
+      "Fix these design-quality issues found by local lint on the current screens:",
+      ...all.slice(0, 20).map(
+        (g, i) =>
+          `${i + 1}. [${g.severity}] ${g.message} ${g.suggestion} (screen${g.files.size === 1 ? "" : "s"}: ${Array.from(g.files).join(", ")})`
+      ),
+    ];
+    if (all.length > 20) {
+      const more = all.length - 20;
+      lines.push(`(${more} more lint issue${more === 1 ? "" : "s"} below this cutoff — fix these first.)`);
+    }
+    lines.push("Keep the existing design direction, layout, and working functionality; apply only these fixes.");
+    return lines.join("\n");
+  }
+
+  async function copyLintFixPrompt() {
+    const block = buildLintFixPrompt();
+    if (!block) return;
+    try {
+      await navigator.clipboard.writeText(
+        `Apply these fixes to the existing design:\n${block}`
+      );
+      toast("Lint fixes copied — paste them into the Stitch chat.");
+    } catch {
+      setError("Clipboard blocked — select the findings above and copy them manually.");
+    }
+  }
+
+  async function sendLintFixesToStitch() {
+    const block = buildLintFixPrompt();
+    if (!block) return;
+    await runAutoGenerate(block);
+  }
+
+  async function checkLintApplied() {
+    await syncFromStitch(true, true);
+    const report = await loadLint();
+    if (report) {
+      toast(
+        report.findings.length === 0
+          ? `Lint re-checked — no findings remain (${report.score}/100).`
+          : `Lint re-checked — ${report.score}/100, ${report.findings.length} finding${report.findings.length === 1 ? "" : "s"} remaining (${report.counts.floor} floor).`,
+        report.findings.length === 0 ? "success" : "info"
+      );
+    }
+  }
+
   async function deleteUpload(id: string) {
     try {
       const res = await apiFetch(`/api/uploads?id=${id}`, { method: "DELETE" });
       if (res.ok) {
         setUploads((prev) => prev.filter((u) => u.id !== id));
+        setLintTick((n) => n + 1);
         toast("Upload deleted.", "success");
       } else {
         toast("Couldn't delete the upload — try again.", "error");
@@ -851,6 +945,7 @@ export default function StitchPromptPage() {
       if (!res.ok) throw new Error(data.error || "Upload failed.");
       const list = data.uploads ?? (data.upload ? [data.upload] : []);
       setUploads((prev) => [...list, ...prev]);
+      setLintTick((n) => n + 1);
       // A fresh upload is always the newest → show the "current" version.
       setSelectedKey(null);
       return true;
@@ -1595,7 +1690,30 @@ export default function StitchPromptPage() {
                       <dd className="text-foreground">{idea.opportunityScore}/100</dd>
                     </div>
                   )}
-                  {palette && (
+                  {designTheme ? (
+                    <div>
+                      <dt className="label-caps text-muted-foreground">Colour palette</dt>
+                      <dd className="flex flex-wrap items-center gap-2 text-foreground">
+                        <span className="flex items-center gap-1">
+                          {[
+                            designTheme.tokens.bg,
+                            designTheme.tokens.surface,
+                            designTheme.tokens.primary,
+                            designTheme.tokens.secondary,
+                            designTheme.tokens.accent,
+                          ].map((hex) => (
+                            <span
+                              key={hex}
+                              title={hex}
+                              className="inline-block h-4 w-4 rounded-full border border-border"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </span>
+                        {designTheme.name} ({designTheme.mode})
+                      </dd>
+                    </div>
+                  ) : palette && (
                     <div>
                       <dt className="label-caps text-muted-foreground">Colour palette</dt>
                       <dd className="flex flex-wrap items-center gap-2 text-foreground">
@@ -1829,24 +1947,36 @@ export default function StitchPromptPage() {
                   <span className="material-symbols text-[18px] text-primary">fact_check</span>
                   Design Lint
                 </h2>
-                {lintReport && lintReport.files > 0 && (
-                  <span
-                    className={`pill border text-xs ${
-                      lintReport.counts.floor > 0
-                        ? "border-score-low/40 bg-score-low/10 text-score-low"
-                        : lintReport.counts.reflex > 0
-                          ? "border-score-medium/40 bg-score-medium/10 text-score-medium"
-                          : "border-score-high/40 bg-score-high/10 text-score-high"
-                    }`}
-                    title="Deterministic score: 100 minus weighted lint findings"
+                <div className="flex shrink-0 items-center gap-2">
+                  {lintReport && lintReport.files > 0 && (
+                    <span
+                      className={`pill border text-xs ${
+                        lintReport.counts.floor > 0
+                          ? "border-score-low/40 bg-score-low/10 text-score-low"
+                          : lintReport.counts.reflex > 0
+                            ? "border-score-medium/40 bg-score-medium/10 text-score-medium"
+                            : "border-score-high/40 bg-score-high/10 text-score-high"
+                      }`}
+                      title="Deterministic score: 100 minus weighted lint findings"
+                    >
+                      {lintReport.score}/100
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void checkLintApplied()}
+                    disabled={lintLoading || syncingStitch}
+                    title="Pull the latest screens from Stitch and re-run lint to confirm whether fixes were applied"
+                    className="btn-secondary !px-2.5 !py-1.5 !text-xs disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {lintReport.score}/100
-                  </span>
-                )}
+                    {lintLoading || syncingStitch ? "Checking…" : "Check if applied"}
+                  </button>
+                </div>
               </div>
               <p className="text-xs text-muted-foreground">
                 Local checks on the latest imported Stitch screens: contrast, labels, focus, motion, and AI-design tells. Advisory only.
                 {lintBatchId ? <span className="ml-1 font-mono text-[10px]">Batch {lintBatchId.slice(-8)}</span> : null}
+                {lintCheckedAt ? <span className="ml-1 font-mono text-[10px]">· Checked {lintCheckedAt}</span> : null}
               </p>
               {lintLoading ? (
                 <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground" role="status">
@@ -1907,6 +2037,33 @@ export default function StitchPromptPage() {
                       + {lintReport.findings.length - 12} more finding{lintReport.findings.length - 12 === 1 ? "" : "s"}
                     </p>
                   )}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-background p-3">
+                    <p className="min-w-0 text-xs text-muted-foreground">
+                      These findings are written as instructions Stitch can apply in the existing project.
+                    </p>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void copyLintFixPrompt()}
+                        className="btn-secondary !px-3 !py-1.5 !text-xs"
+                      >
+                        Copy lint fixes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void sendLintFixesToStitch()}
+                        disabled={autoGenerating || !docsIdeaId || generationInFlight}
+                        title={
+                          !docsIdeaId
+                            ? "Open this page from Refine so the idea is known"
+                            : "Apply these lint fixes in the existing Stitch project (same prompt, no new project)"
+                        }
+                        className="btn-primary !px-3 !py-1.5 !text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {autoGenerating ? "Sending…" : "Send lint fixes to Stitch"}
+                      </button>
+                    </div>
+                  </div>
                 </>
               )}
             </Card>

@@ -33,17 +33,30 @@ export async function getAppSecret(): Promise<string> {
   }
 
   if (cachedAppSecret) return cachedAppSecret;
-  const row = await prisma.appSetting.findUnique({ where: { key: "APP_SECRET" } }).catch(() => null);
+  // A DB read error must propagate, not be mistaken for "no row": generating
+  // and writing a new secret here would rotate the live root secret, breaking
+  // every session cookie and making all encrypted settings undecryptable. We
+  // only create when no row exists and never overwrite an existing secret.
+  const row = await prisma.appSetting.findUnique({ where: { key: "APP_SECRET" } });
   if (row?.value) {
     cachedAppSecret = row.value;
     return cachedAppSecret;
   }
   const fresh = randomBytes(48).toString("base64");
-  await prisma.appSetting.upsert({
-    where: { key: "APP_SECRET" },
-    create: { key: "APP_SECRET", value: fresh },
-    update: { value: fresh },
-  });
+  try {
+    await prisma.appSetting.create({
+      data: { key: "APP_SECRET", value: fresh },
+    });
+  } catch (err) {
+    if ((err as { code?: string })?.code === "P2002") {
+      const existing = await prisma.appSetting.findUnique({ where: { key: "APP_SECRET" } });
+      if (existing?.value) {
+        cachedAppSecret = existing.value;
+        return cachedAppSecret;
+      }
+    }
+    throw err;
+  }
   cachedAppSecret = fresh;
   return fresh;
 }

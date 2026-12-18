@@ -168,6 +168,10 @@ async function downloadScreens(
  * so the user can also open and customize it there afterwards.
  * `onProjectCreated` fires the moment the Stitch project exists, so the
  * caller can persist its ID even if this request later times out.
+ *
+ * Invariant: one StitchPrompt owns at most one Stitch project. A project id
+ * is created only once (the very first run, when no project id is supplied);
+ * a failure updating an existing project never creates a second project.
  */
 export async function generateWithStitch(
   userId: string,
@@ -232,17 +236,24 @@ export async function generateWithStitch(
   try {
     const sdk = new Stitch(client);
 
-    // Revision path: apply the prompt inside the project this prompt already
-    // owns. If that project is gone, fall through and make a new one.
+    // Existing-project path: apply the prompt inside the project this prompt
+    // already owns. A failure here NEVER falls through to creating a second
+    // project — the error is surfaced so the caller can retry/resume.
     if (args.stitchProjectId) {
       try {
         const screens = await runOn(sdk.project(args.stitchProjectId) as never, args.stitchProjectId);
         return { stitchProjectId: args.stitchProjectId, screens: await downloadScreens(screens, 0, apiKey) };
       } catch (err) {
-        console.warn("[stitch] revision on the existing project failed, creating a new one:", err);
+        console.warn(
+          "[stitch] update of the prompt's existing Stitch project failed — refusing to create a duplicate:",
+          err
+        );
+        const originalMessage = err instanceof Error ? err.message : String(err);
+        throw new Error(`STITCH_EXISTING_PROJECT_FAILED: ${originalMessage}`);
       }
     }
 
+    // Very first run only: create the one project this prompt will own.
     const project = await sdk.createProject(args.title);
     const stitchProjectId = project.projectId;
     await Promise.resolve(args.onProjectCreated?.(stitchProjectId)).catch(() => {});
@@ -291,6 +302,7 @@ export async function importScreensFromStitch(
 ): Promise<{
   batchId: string;
   created: Array<{ id: string; filename: string }>;
+  updated: number;
   skipped: number;
   totalChars: number;
 }> {
@@ -342,6 +354,7 @@ export async function importScreensFromStitch(
 
     const batchId = `stitch-${stitchProjectId}`;
     const created: Array<{ id: string; filename: string }> = [];
+    let updated = 0;
     let totalChars = 0;
     if (pending.length > 0) {
       const downloaded: GeneratedScreen[] = [];
@@ -355,6 +368,7 @@ export async function importScreensFromStitch(
         const content = trimHtmlForStorage(s.html, 2_000_000);
         if (existingId) {
           await prisma.upload.update({ where: { id: existingId }, data: { content } });
+          updated += 1;
           continue;
         }
         if (have.has(s.filename)) continue;
@@ -375,6 +389,7 @@ export async function importScreensFromStitch(
     return {
       batchId,
       created,
+      updated,
       skipped: screens.length - created.length,
       totalChars,
     };
