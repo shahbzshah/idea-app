@@ -21,5 +21,6 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
+    sitemap: "https://tool.megahent.cv/sitemap.xml",
   };
 }

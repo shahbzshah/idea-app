@@ -19,6 +19,7 @@ import { buildSkillsBundle } from "@/lib/skills";
 import { checkConsistency } from "@/lib/consistency";
 import { collectEnvVars, buildEnvExample, buildGitignore } from "@/lib/packfiles";
 import { buildSiteMap, renderSiteMapMarkdown } from "./sitemap";
+import { buildSeoChecklist } from "./seo-checklist";
 
 function parseIdeaFeatures(value: unknown): string[] {
   let parsed: unknown = value;
@@ -115,6 +116,9 @@ export async function buildExportPack(opts: {
   files["docs/SITE_MAP.md"] = renderSiteMapMarkdown(siteMap, {
     ideaTitle: idea.title,
   });
+
+  // SEO checklist — every site the builder ships must pass it.
+  files["docs/SEO_CHECKLIST.md"] = buildSeoChecklist({ ideaTitle: idea.title });
 
   // Deterministic consistency report for the README: contradictions must
   // be visible in the pack, never silently shipped.

@@ -54,9 +54,28 @@ const editorial = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Ideas App — Idea to App Pipeline",
+  metadataBase: new URL("https://tool.megahent.cv"),
+  title: {
+    default: "The-Tool — Idea to App Pipeline",
+    template: "%s — The-Tool",
+  },
   description:
     "Generate app ideas with AI + trends, create Stitch prompts, and export full documentation for AI coding tools.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "The-Tool",
+    url: "https://tool.megahent.cv",
+    title: "The-Tool — Idea to App Pipeline",
+    description:
+      "Generate app ideas with AI + trends, create Stitch prompts, and export full documentation for AI coding tools.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "The-Tool — Idea to App Pipeline",
+    description:
+      "Generate app ideas with AI + trends, create Stitch prompts, and export full documentation for AI coding tools.",
+  },
   icons: { icon: "/icon.svg" },
   manifest: "/manifest.json",
 };
@@ -87,6 +106,21 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         {/* Browsers hide the nonce content attribute, so React's dev hydration check sees "" and warns; suppress the attribute diff on these inline scripts. */}
+        <script
+          type="application/ld+json"
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: "The-Tool",
+              url: "https://tool.megahent.cv",
+              description:
+                "Generate app ideas with AI + trends, create Stitch prompts, and export full documentation for AI coding tools.",
+            }),
+          }}
+        />
         <script
           nonce={nonce}
           suppressHydrationWarning
